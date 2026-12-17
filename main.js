@@ -1,10 +1,10 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 07: Hyphae Network Pathways
- * Adds interconnected glowing green & cyan fungal racing pathways,
- * branching routes, junction nexus hubs, and organic mycelial roadbed texture
- * integrated into the underground fungal grove and GameEngine.
+ * Hyphae Network Clepsydra — Phase 08: Water-Drip Siphon Mechanism
+ * Adds glowing blue & cyan siphon pipes, arc-length-smoothed moving water
+ * droplets, continuous pipe water flow effects, falling condensation/nozzle
+ * droplets, and rippling clepsydra catch basins rendered on the 1000x600 canvas.
  */
 
 const GAME_CONFIG = {
@@ -39,12 +39,17 @@ const PALETTE = {
   canopyDark: "#0a2219",
   canopyMid: "#113829",
   roadbedDark: "#071512",
-  // Luminous green & cyan accents
+  // Luminous green, cyan & blue accents
   glowGreen: "#34d399",
   particleGreen: "#4ade80",
   glowCyan: "#22d3ee",
   cyanBright: "#67e8f9",
   cyanDeep: "#0e7490",
+  waterBlue: "#3b82f6",
+  waterSky: "#38bdf8",
+  waterCyan: "#22d3ee",
+  waterMist: "#bae6fd",
+  pipeGlass: "rgba(9, 30, 48, 0.78)",
 };
 
 const LEVELS = [
@@ -56,6 +61,7 @@ const LEVELS = [
     clepsydraFlow: "Calm Flow",
     baseDuration: 60,
     ambientTint: "rgba(52, 211, 153, 0.05)",
+    siphonSpeed: 0.22,
   },
   {
     id: 2,
@@ -65,6 +71,7 @@ const LEVELS = [
     clepsydraFlow: "Steady Tide",
     baseDuration: 75,
     ambientTint: "rgba(34, 211, 238, 0.06)",
+    siphonSpeed: 0.28,
   },
   {
     id: 3,
@@ -73,7 +80,8 @@ const LEVELS = [
     difficulty: "Master",
     clepsydraFlow: "Rapid Surge",
     baseDuration: 90,
-    ambientTint: "rgba(20, 184, 166, 0.06)",
+    ambientTint: "rgba(56, 189, 248, 0.07)",
+    siphonSpeed: 0.36,
   },
 ];
 
@@ -89,7 +97,7 @@ const NETWORK_NODES = [
 ];
 
 /**
- * Primary outer racing circuit segments (wide, clear main hyphae loop).
+ * Primary outer racing circuit segments.
  */
 const MAIN_CIRCUIT_SEGMENTS = [
   { id: "M1", startX: 185, startY: 162, cp1X: 365, cp1Y: 102, cp2X: 620, cp2Y: 102, endX: 805, endY: 158, tone: "cyan", width: 34 },
@@ -120,28 +128,60 @@ const CEILING_VEINS = [
 ];
 
 /**
- * Hero fungal trees framing the outer grove without obstructing the racing network.
+ * Twin curved clepsydra water-drip siphon systems flanking the underground grove.
+ */
+const SIPHON_SYSTEMS = [
+  {
+    id: "left-siphon",
+    funnel: { x: 132, y: 92, width: 34, height: 22 },
+    nozzle: { x: 64, y: 392 },
+    basin: { x: 64, y: 428, width: 46, height: 34 },
+    ceilingDropX: 132,
+    ceilingStartY: 56,
+    segments: [
+      { startX: 132, startY: 112, cp1X: 112, cp1Y: 140, cp2X: 42, cp2Y: 148, endX: 46, endY: 254 },
+      { startX: 46, startY: 254, cp1X: 50, cp1Y: 334, cp2X: 64, cp2Y: 356, endX: 64, endY: 392 },
+    ],
+    joint: { x: 46, y: 254 },
+  },
+  {
+    id: "right-siphon",
+    funnel: { x: 868, y: 92, width: 34, height: 22 },
+    nozzle: { x: 936, y: 392 },
+    basin: { x: 936, y: 428, width: 46, height: 34 },
+    ceilingDropX: 868,
+    ceilingStartY: 56,
+    segments: [
+      { startX: 868, startY: 112, cp1X: 888, cp1Y: 140, cp2X: 958, cp2Y: 148, endX: 954, endY: 254 },
+      { startX: 954, startY: 254, cp1X: 950, cp1Y: 334, cp2X: 936, cp2Y: 356, endX: 936, endY: 392 },
+    ],
+    joint: { x: 954, y: 254 },
+  },
+];
+
+/**
+ * Hero fungal trees framing the grove and harmonizing with the siphon flanks.
  */
 const FUNGAL_TREES = [
   {
-    x: 56,
-    baseY: 504,
-    height: 245,
-    trunkWidth: 28,
-    lean: -10,
-    capW: 165,
-    capH: 60,
+    x: 68,
+    baseY: 516,
+    height: 220,
+    trunkWidth: 24,
+    lean: 12,
+    capW: 140,
+    capH: 52,
     accent: PALETTE.glowCyan,
     secondary: PALETTE.glowGreen,
   },
   {
-    x: 946,
-    baseY: 508,
-    height: 252,
-    trunkWidth: 30,
-    lean: 10,
-    capW: 170,
-    capH: 62,
+    x: 932,
+    baseY: 518,
+    height: 224,
+    trunkWidth: 24,
+    lean: -12,
+    capW: 144,
+    capH: 54,
     accent: PALETTE.glowGreen,
     secondary: PALETTE.glowCyan,
   },
@@ -174,19 +214,11 @@ const FUNGAL_TREES = [
  */
 const MUSHROOM_CLUSTERS = [
   {
-    x: 64,
-    y: 536,
+    x: 118,
+    y: 472,
     items: [
-      { dx: 0, dy: 0, h: 42, w: 32, bend: -5, color: PALETTE.glowCyan },
-      { dx: 22, dy: 6, h: 28, w: 22, bend: 5, color: PALETTE.glowGreen },
-    ],
-  },
-  {
-    x: 132,
-    y: 448,
-    items: [
-      { dx: 0, dy: 0, h: 30, w: 24, bend: 4, color: PALETTE.glowGreen },
-      { dx: -16, dy: 5, h: 22, w: 18, bend: -4, color: PALETTE.glowCyan },
+      { dx: 0, dy: 0, h: 34, w: 26, bend: 4, color: PALETTE.glowCyan },
+      { dx: -18, dy: 5, h: 24, w: 20, bend: -4, color: PALETTE.glowGreen },
     ],
   },
   {
@@ -206,32 +238,24 @@ const MUSHROOM_CLUSTERS = [
     ],
   },
   {
-    x: 868,
-    y: 448,
+    x: 882,
+    y: 472,
     items: [
-      { dx: 0, dy: 0, h: 30, w: 24, bend: -4, color: PALETTE.glowCyan },
-      { dx: 18, dy: 6, h: 22, w: 18, bend: 5, color: PALETTE.glowGreen },
-    ],
-  },
-  {
-    x: 936,
-    y: 536,
-    items: [
-      { dx: 0, dy: 0, h: 44, w: 34, bend: 5, color: PALETTE.glowGreen },
-      { dx: -22, dy: 6, h: 28, w: 22, bend: -5, color: PALETTE.glowCyan },
+      { dx: 0, dy: 0, h: 34, w: 26, bend: -4, color: PALETTE.glowGreen },
+      { dx: 18, dy: 5, h: 24, w: 20, bend: 4, color: PALETTE.glowCyan },
     ],
   },
 ];
 
 /**
- * Dynamic glow anchors synced with fungal trees and grove pockets.
+ * Dynamic glow anchors synced with fungal trees, grove pockets, and siphon basins.
  */
 const GLOW_ANCHORS = [
-  { x: 52, y: 268, radius: 112, color: "rgba(34, 211, 238, 0.12)", phase: 0.3 },
-  { x: 948, y: 268, radius: 116, color: "rgba(74, 222, 128, 0.12)", phase: 1.9 },
+  { x: 64, y: 422, radius: 74, color: "rgba(56, 189, 248, 0.16)", phase: 0.4 },
+  { x: 936, y: 422, radius: 74, color: "rgba(34, 211, 238, 0.16)", phase: 1.7 },
+  { x: 132, y: 96, radius: 56, color: "rgba(56, 189, 248, 0.13)", phase: 2.3 },
+  { x: 868, y: 96, radius: 56, color: "rgba(34, 211, 238, 0.13)", phase: 1.1 },
   { x: 495, y: 266, radius: 96, color: "rgba(34, 211, 238, 0.11)", phase: 0.9 },
-  { x: 64, y: 522, radius: 66, color: "rgba(34, 211, 238, 0.13)", phase: 2.6 },
-  { x: 936, y: 522, radius: 66, color: "rgba(74, 222, 128, 0.13)", phase: 1.4 },
 ];
 
 /**
@@ -259,8 +283,66 @@ function getCubicBezierPoint(curve, t) {
 }
 
 /**
- * Traces a cubic Bezier curve segment onto a canvas context.
+ * Builds an arc-length lookup table across a chain of cubic Bezier segments
+ * so water droplets glide at constant smooth velocity around bends.
  */
+function buildPipeLut(segments, samplesPerSegment = 48) {
+  const samples = [];
+  let totalLength = 0;
+  let prev = getCubicBezierPoint(segments[0], 0);
+  samples.push({ x: prev.x, y: prev.y, dist: 0, angle: 0 });
+
+  for (const seg of segments) {
+    for (let i = 1; i <= samplesPerSegment; i++) {
+      const t = i / samplesPerSegment;
+      const pt = getCubicBezierPoint(seg, t);
+      const dx = pt.x - prev.x;
+      const dy = pt.y - prev.y;
+      totalLength += Math.hypot(dx, dy);
+      samples.push({
+        x: pt.x,
+        y: pt.y,
+        dist: totalLength,
+        angle: Math.atan2(dy, dx),
+      });
+      prev = pt;
+    }
+  }
+
+  return { samples, totalLength };
+}
+
+/**
+ * Samples position and tangent angle at normalized progress u in [0, 1].
+ */
+function samplePipeLut(lut, u) {
+  const clamped = ((u % 1) + 1) % 1;
+  const targetDist = clamped * lut.totalLength;
+  const { samples } = lut;
+
+  let lo = 0;
+  let hi = samples.length - 1;
+  while (lo < hi - 1) {
+    const mid = (lo + hi) >> 1;
+    if (samples[mid].dist < targetDist) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+
+  const a = samples[lo];
+  const b = samples[hi];
+  const span = b.dist - a.dist || 1;
+  const alpha = (targetDist - a.dist) / span;
+
+  return {
+    x: a.x + (b.x - a.x) * alpha,
+    y: a.y + (b.y - a.y) * alpha,
+    angle: b.angle,
+  };
+}
+
 function traceCurve(context, curve) {
   context.beginPath();
   context.moveTo(curve.startX, curve.startY);
@@ -274,9 +356,72 @@ function traceCurve(context, curve) {
   );
 }
 
+function traceSegmentChain(context, segments) {
+  if (!segments.length) return;
+  context.beginPath();
+  context.moveTo(segments[0].startX, segments[0].startY);
+  for (const seg of segments) {
+    context.bezierCurveTo(
+      seg.cp1X,
+      seg.cp1Y,
+      seg.cp2X,
+      seg.cp2Y,
+      seg.endX,
+      seg.endY
+    );
+  }
+}
+
 /**
- * Creates a deterministic pre-allocated pool of drifting glowing spore particles.
+ * Pre-allocates the siphon simulation state (pipe LUTs, droplets, falling drops, ripples).
  */
+function createSiphonState() {
+  return SIPHON_SYSTEMS.map((sys, sysIdx) => {
+    const lut = buildPipeLut(sys.segments, 48);
+    const pipeDroplets = [];
+    const dropletCount = 8;
+    for (let i = 0; i < dropletCount; i++) {
+      pipeDroplets.push({
+        progress: i / dropletCount,
+        size: 3.4 + (i % 3) * 0.7,
+        isBlueAccent: i % 2 === 0,
+      });
+    }
+
+    return {
+      config: sys,
+      lut,
+      pipeDroplets,
+      flowOffset: sysIdx * 12,
+      // Falling nozzle drip -> basin
+      nozzleDrip: {
+        active: true,
+        swell: sysIdx * 0.45,
+        falling: false,
+        y: sys.nozzle.y + 4,
+        vy: 0,
+      },
+      // Falling ceiling condensation drip -> upper funnel
+      ceilingDrip: {
+        y: sys.ceilingStartY + sysIdx * 12,
+        vy: 30,
+      },
+      // Pre-allocated expanding water ripples in basin
+      ripples: [
+        { active: false, radius: 2, alpha: 0, yOffset: 0 },
+        { active: false, radius: 2, alpha: 0, yOffset: 0 },
+        { active: false, radius: 2, alpha: 0, yOffset: 0 },
+      ],
+      // Rising micro-bubbles inside basin water
+      bubbles: [
+        { dx: -10, y: 12, r: 1.4, speed: 12, phase: 0.2 },
+        { dx: 4, y: 18, r: 1.8, speed: 15, phase: 1.6 },
+        { dx: 11, y: 8, r: 1.2, speed: 10, phase: 2.8 },
+      ],
+    };
+  });
+}
+
 function createGroveParticles(count) {
   const particles = [];
   for (let i = 0; i < count; i++) {
@@ -299,10 +444,10 @@ function createGroveParticles(count) {
 }
 
 /**
- * Central game state environment initialized for Phase 07 and future phases.
+ * Central game state environment initialized for Phase 08 and future phases.
  */
 const gameState = {
-  phase: "hyphae-pathways",
+  phase: "water-drip-siphon",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -317,7 +462,8 @@ const gameState = {
     biome: "underground-fungal-grove",
     bioluminescence: 1.0,
     pulsePhase: 0,
-    particles: createGroveParticles(40),
+    particles: createGroveParticles(38),
+    siphons: createSiphonState(),
   },
   loop: {
     isInitialized: false,
@@ -359,8 +505,8 @@ const domRefs = {
 };
 
 /**
- * Canvas Rendering System — renders the underground fungal grove and interconnected
- * green & cyan hyphae racing pathways with smooth offscreen caching.
+ * Canvas Rendering System — renders the underground fungal grove, hyphae pathways,
+ * and animated blue/cyan water-drip siphon mechanism.
  */
 const CanvasRenderer = {
   canvas: null,
@@ -399,9 +545,6 @@ const CanvasRenderer = {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   },
 
-  /**
-   * Draws the subterranean cavern backdrop, soil strata, and depth mist.
-   */
   drawCavernBackdrop(bctx, width, height) {
     const skyGrad = bctx.createLinearGradient(0, 0, 0, height);
     skyGrad.addColorStop(0, PALETTE.cavernTop);
@@ -425,7 +568,6 @@ const CanvasRenderer = {
     bctx.fillStyle = groveMist;
     bctx.fillRect(0, 0, width, height);
 
-    // Cavern ceiling earth arch
     bctx.save();
     bctx.fillStyle = PALETTE.earthDark;
     bctx.beginPath();
@@ -437,7 +579,6 @@ const CanvasRenderer = {
     bctx.closePath();
     bctx.fill();
 
-    // Subtle subterranean soil contours
     bctx.strokeStyle = "rgba(52, 211, 153, 0.045)";
     bctx.lineWidth = 1.2;
     for (let y = 128; y < 410; y += 68) {
@@ -449,13 +590,9 @@ const CanvasRenderer = {
     bctx.restore();
   },
 
-  /**
-   * Draws distant cavern floor mounds and background fungal silhouettes.
-   */
   drawDistantGrove(bctx, width, height) {
     bctx.save();
 
-    // Distant subterranean fungal pillars
     const distantTrees = [
       { x: 295, topY: 168, w: 68, stemW: 9 },
       { x: 500, topY: 148, w: 78, stemW: 10 },
@@ -473,7 +610,6 @@ const CanvasRenderer = {
       bctx.fill();
     }
 
-    // Deep mossy cavern floor
     bctx.fillStyle = PALETTE.mossDeep;
     bctx.beginPath();
     bctx.moveTo(0, 428);
@@ -484,7 +620,6 @@ const CanvasRenderer = {
     bctx.closePath();
     bctx.fill();
 
-    // Foreground brown-earth soil banks
     const bankGrad = bctx.createLinearGradient(0, 446, 0, height);
     bankGrad.addColorStop(0, PALETTE.earthMid);
     bankGrad.addColorStop(1, PALETTE.earthDark);
@@ -509,9 +644,6 @@ const CanvasRenderer = {
     bctx.restore();
   },
 
-  /**
-   * Draws ceiling and bank organic brown roots plus connecting hyphae veins.
-   */
   drawOrganicRoots(bctx) {
     bctx.save();
     bctx.lineCap = "round";
@@ -566,16 +698,11 @@ const CanvasRenderer = {
     bctx.restore();
   },
 
-  /**
-   * Draws interconnected glowing hyphae racing pathways with clear track rails
-   * and organic mycelial roadbed texture.
-   */
   drawHyphaeNetworkPathways(bctx) {
     bctx.save();
     bctx.lineCap = "round";
     bctx.lineJoin = "round";
 
-    // Pass 1: Earthy brown trench & mossy outer berm framing all routes
     for (const seg of ALL_PATHWAY_SEGMENTS) {
       traceCurve(bctx, seg);
       bctx.strokeStyle = PALETTE.earthMid;
@@ -587,7 +714,6 @@ const CanvasRenderer = {
       bctx.stroke();
     }
 
-    // Pass 2: Outer bioluminescent green & cyan glow halos
     for (const seg of ALL_PATHWAY_SEGMENTS) {
       traceCurve(bctx, seg);
       bctx.strokeStyle =
@@ -598,7 +724,6 @@ const CanvasRenderer = {
       bctx.stroke();
     }
 
-    // Pass 3: Crisp glowing cyan/green track boundary rails
     for (const seg of ALL_PATHWAY_SEGMENTS) {
       traceCurve(bctx, seg);
       bctx.strokeStyle =
@@ -609,7 +734,6 @@ const CanvasRenderer = {
       bctx.stroke();
     }
 
-    // Pass 4: Dark roadbed interior carving crisp track edges
     for (const seg of ALL_PATHWAY_SEGMENTS) {
       traceCurve(bctx, seg);
       bctx.strokeStyle = PALETTE.roadbedDark;
@@ -617,11 +741,9 @@ const CanvasRenderer = {
       bctx.stroke();
     }
 
-    // Pass 5: Organic mycelial fiber texture & cellular spore pores along roadbed
     for (const seg of ALL_PATHWAY_SEGMENTS) {
       traceCurve(bctx, seg);
 
-      // Subtle inner fibrous filaments
       bctx.save();
       bctx.setLineDash([22, 10, 8, 12]);
       bctx.strokeStyle =
@@ -631,7 +753,6 @@ const CanvasRenderer = {
       bctx.lineWidth = seg.width * 0.44;
       bctx.stroke();
 
-      // Clear racing centerline guide dashes
       bctx.setLineDash([12, 16]);
       bctx.strokeStyle =
         seg.tone === "cyan"
@@ -641,7 +762,6 @@ const CanvasRenderer = {
       bctx.stroke();
       bctx.restore();
 
-      // Organic cellular pores sampled along the Bezier path
       const steps = seg.width > 28 ? 14 : 10;
       for (let i = 1; i < steps; i++) {
         const t = i / steps;
@@ -659,22 +779,18 @@ const CanvasRenderer = {
       }
     }
 
-    // Pass 6: Interconnected fungal junction hubs
     for (const node of NETWORK_NODES) {
-      // Dark roadbed interior disk to blend junctions seamlessly
       bctx.beginPath();
       bctx.arc(node.x, node.y, node.radius + 3, 0, Math.PI * 2);
       bctx.fillStyle = PALETTE.roadbedDark;
       bctx.fill();
 
-      // Glowing outer nexus ring
       bctx.beginPath();
       bctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
       bctx.strokeStyle = node.color;
       bctx.lineWidth = 2.4;
       bctx.stroke();
 
-      // Inner mycelial core ring
       bctx.beginPath();
       bctx.arc(node.x, node.y, node.radius * 0.52, 0, Math.PI * 2);
       bctx.fillStyle = "rgba(16, 48, 38, 0.85)";
@@ -689,7 +805,6 @@ const CanvasRenderer = {
       bctx.fill();
     }
 
-    // Pass 7: Start / Clepsydra Gate threshold on southern main straight
     const gateX = 498;
     const gateY = 410;
     bctx.strokeStyle = PALETTE.cyanBright;
@@ -716,9 +831,6 @@ const CanvasRenderer = {
     bctx.restore();
   },
 
-  /**
-   * Draws a gnarled brown fungal tree with mossy shading and glowing cyan/green canopy.
-   */
   drawFungalTree(bctx, tree) {
     const { x, baseY, height, trunkWidth, lean, capW, capH, accent, secondary } = tree;
     const topX = x + lean;
@@ -749,7 +861,6 @@ const CanvasRenderer = {
     bctx.quadraticCurveTo(x + trunkWidth * 0.16, baseY - height * 0.4, topX + trunkWidth * 0.1, topY + 30);
     bctx.stroke();
 
-    // Canopy underside gill dome
     bctx.fillStyle = "#081c17";
     bctx.beginPath();
     bctx.ellipse(topX, topY + 7, capW * 0.48, capH * 0.32, 0, 0, Math.PI * 2);
@@ -786,10 +897,10 @@ const CanvasRenderer = {
     bctx.stroke();
 
     const spots = [
-      { dx: -0.28, dy: -0.28, r: 3.6, color: accent },
-      { dx: -0.1, dy: -0.4, r: 2.8, color: secondary },
-      { dx: 0.14, dy: -0.34, r: 3.8, color: accent },
-      { dx: 0.3, dy: -0.22, r: 2.6, color: secondary },
+      { dx: -0.28, dy: -0.28, r: 3.4, color: accent },
+      { dx: -0.1, dy: -0.4, r: 2.6, color: secondary },
+      { dx: 0.14, dy: -0.34, r: 3.6, color: accent },
+      { dx: 0.3, dy: -0.22, r: 2.5, color: secondary },
     ];
     for (const spot of spots) {
       bctx.beginPath();
@@ -802,9 +913,6 @@ const CanvasRenderer = {
     bctx.restore();
   },
 
-  /**
-   * Draws a cluster of glowing mushrooms on the subterranean floor.
-   */
   drawGlowingMushroomCluster(bctx, cluster) {
     bctx.save();
 
@@ -850,8 +958,101 @@ const CanvasRenderer = {
   },
 
   /**
-   * Pre-renders the complete underground fungal grove and interconnected pathways.
+   * Draws static translucent glass siphon pipes, upper funnels, joints, and catch basin shells.
    */
+  drawSiphonCasings(bctx) {
+    bctx.save();
+    bctx.lineCap = "round";
+    bctx.lineJoin = "round";
+
+    for (const sys of SIPHON_SYSTEMS) {
+      // Soft outer blue/cyan pipe glow aura
+      traceSegmentChain(bctx, sys.segments);
+      bctx.strokeStyle = "rgba(56, 189, 248, 0.16)";
+      bctx.lineWidth = 22;
+      bctx.stroke();
+
+      // Translucent sapphire-cyan glass pipe body
+      traceSegmentChain(bctx, sys.segments);
+      bctx.strokeStyle = PALETTE.pipeGlass;
+      bctx.lineWidth = 14;
+      bctx.stroke();
+
+      // Glowing blue-cyan outer glass rims
+      traceSegmentChain(bctx, sys.segments);
+      bctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+      bctx.lineWidth = 14.5;
+      bctx.stroke();
+
+      traceSegmentChain(bctx, sys.segments);
+      bctx.strokeStyle = "rgba(6, 22, 36, 0.92)";
+      bctx.lineWidth = 10.5;
+      bctx.stroke();
+
+      // Specular glass highlight streak along pipe
+      bctx.save();
+      bctx.translate(-2, -1);
+      traceSegmentChain(bctx, sys.segments);
+      bctx.strokeStyle = "rgba(186, 230, 253, 0.24)";
+      bctx.lineWidth = 2;
+      bctx.stroke();
+      bctx.restore();
+
+      // Upper condensation intake funnel
+      const { funnel, joint, nozzle, basin } = sys;
+      bctx.fillStyle = "rgba(8, 30, 46, 0.86)";
+      bctx.strokeStyle = PALETTE.waterSky;
+      bctx.lineWidth = 1.8;
+      bctx.beginPath();
+      bctx.moveTo(funnel.x - funnel.width * 0.5, funnel.y);
+      bctx.lineTo(funnel.x + funnel.width * 0.5, funnel.y);
+      bctx.lineTo(funnel.x + 7, funnel.y + funnel.height);
+      bctx.lineTo(funnel.x - 7, funnel.y + funnel.height);
+      bctx.closePath();
+      bctx.fill();
+      bctx.stroke();
+
+      // Pipe collar rings (top intake, mid bend joint, bottom spout)
+      const collars = [
+        { x: funnel.x, y: funnel.y + funnel.height },
+        { x: joint.x, y: joint.y },
+        { x: nozzle.x, y: nozzle.y - 2 },
+      ];
+      for (const c of collars) {
+        bctx.fillStyle = "#173c4d";
+        bctx.strokeStyle = PALETTE.cyanBright;
+        bctx.lineWidth = 1.4;
+        bctx.beginPath();
+        bctx.ellipse(c.x, c.y, 9, 4, 0, 0, Math.PI * 2);
+        bctx.fill();
+        bctx.stroke();
+      }
+
+      // Lower Clepsydra Glass Catch Basin shell
+      const bx = basin.x - basin.width * 0.5;
+      const by = basin.y;
+      bctx.fillStyle = "rgba(7, 22, 36, 0.82)";
+      bctx.strokeStyle = "rgba(56, 189, 248, 0.72)";
+      bctx.lineWidth = 1.8;
+      bctx.beginPath();
+      bctx.moveTo(bx, by);
+      bctx.lineTo(bx + 5, by + basin.height);
+      bctx.quadraticCurveTo(basin.x, by + basin.height + 6, bx + basin.width - 5, by + basin.height);
+      bctx.lineTo(bx + basin.width, by);
+      bctx.stroke();
+      bctx.fill();
+
+      // Basin top rim ellipse
+      bctx.beginPath();
+      bctx.ellipse(basin.x, by, basin.width * 0.5, 5, 0, 0, Math.PI * 2);
+      bctx.strokeStyle = PALETTE.cyanBright;
+      bctx.lineWidth = 1.4;
+      bctx.stroke();
+    }
+
+    bctx.restore();
+  },
+
   buildBackgroundBuffer() {
     const { logicalWidth, logicalHeight } = GAME_CONFIG;
     const buffer = document.createElement("canvas");
@@ -874,6 +1075,8 @@ const CanvasRenderer = {
       this.drawGlowingMushroomCluster(bctx, cluster);
     }
 
+    this.drawSiphonCasings(bctx);
+
     return buffer;
   },
 
@@ -883,8 +1086,187 @@ const CanvasRenderer = {
   },
 
   /**
-   * Draws cached grove + pathways along with smooth runtime pulses and particles.
+   * Renders a glowing teardrop-shaped water droplet aligned to angle.
    */
+  drawWaterDroplet(ctx, x, y, radius, angle, isBlueAccent) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    // Outer blue/cyan bloom halo
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = isBlueAccent
+      ? "rgba(59, 130, 246, 0.28)"
+      : "rgba(34, 211, 238, 0.28)";
+    ctx.fill();
+
+    // Elongated water droplet capsule
+    const grad = ctx.createLinearGradient(-radius * 1.6, 0, radius * 1.4, 0);
+    grad.addColorStop(0, PALETTE.waterBlue);
+    grad.addColorStop(0.55, PALETTE.waterSky);
+    grad.addColorStop(1, PALETTE.waterMist);
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(radius * 1.45, 0);
+    ctx.bezierCurveTo(radius * 0.4, -radius * 0.95, -radius * 1.3, -radius * 0.75, -radius * 1.65, 0);
+    ctx.bezierCurveTo(-radius * 1.3, radius * 0.75, radius * 0.4, radius * 0.95, radius * 1.45, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Specular highlight dot
+    ctx.beginPath();
+    ctx.arc(radius * 0.45, -radius * 0.24, radius * 0.28, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+
+    ctx.restore();
+  },
+
+  /**
+   * Renders animated water flow, smoothly moving pipe droplets, falling drips,
+   * and rippling clepsydra catch basins.
+   */
+  renderSiphonLayer(state) {
+    const ctx = this.ctx;
+    const elapsed = state.loop.totalElapsed;
+
+    for (const siphon of state.environment.siphons) {
+      const { config, lut, pipeDroplets, flowOffset, nozzleDrip, ceilingDrip, ripples, bubbles } =
+        siphon;
+
+      // 1. Animated continuous water flow stream inside pipe
+      ctx.save();
+      ctx.lineCap = "round";
+      traceSegmentChain(ctx, config.segments);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.24)";
+      ctx.lineWidth = 7;
+      ctx.stroke();
+
+      ctx.setLineDash([14, 16]);
+      ctx.lineDashOffset = -flowOffset;
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.55)";
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // 2. Smoothly moving glowing blue & cyan water droplets inside pipe
+      for (const drop of pipeDroplets) {
+        const sample = samplePipeLut(lut, drop.progress);
+        this.drawWaterDroplet(
+          ctx,
+          sample.x,
+          sample.y,
+          drop.size,
+          sample.angle,
+          drop.isBlueAccent
+        );
+      }
+
+      // 3. Upper condensation droplet falling into funnel + glowing funnel meniscus
+      this.drawWaterDroplet(
+        ctx,
+        config.ceilingDropX,
+        ceilingDrip.y,
+        2.6,
+        Math.PI * 0.5,
+        true
+      );
+
+      ctx.save();
+      const fw = config.funnel.width * 0.36;
+      const fy = config.funnel.y + 8 + Math.sin(elapsed * 3.2) * 1.2;
+      ctx.beginPath();
+      ctx.ellipse(config.funnel.x, fy, fw, 3.2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.65)";
+      ctx.fill();
+      ctx.restore();
+
+      // 4. Clepsydra basin glowing blue-cyan water fill + surface wave + bubbles + ripples
+      const { basin } = config;
+      const waterTop = basin.y + 11;
+      const waterBottom = basin.y + basin.height - 2;
+      const halfW = basin.width * 0.44;
+
+      ctx.save();
+      const waterGrad = ctx.createLinearGradient(0, waterTop, 0, waterBottom);
+      waterGrad.addColorStop(0, "rgba(34, 211, 238, 0.72)");
+      waterGrad.addColorStop(0.5, "rgba(56, 189, 248, 0.62)");
+      waterGrad.addColorStop(1, "rgba(37, 99, 235, 0.68)");
+
+      ctx.fillStyle = waterGrad;
+      ctx.beginPath();
+      ctx.moveTo(basin.x - halfW, waterTop);
+      for (let wx = -halfW; wx <= halfW; wx += 4) {
+        const wave = Math.sin(wx * 0.22 + elapsed * 4.2) * 1.5;
+        ctx.lineTo(basin.x + wx, waterTop + wave);
+      }
+      ctx.lineTo(basin.x + halfW - 3, waterBottom);
+      ctx.quadraticCurveTo(basin.x, waterBottom + 5, basin.x - halfW + 3, waterBottom);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bright cyan water meniscus highlight
+      ctx.strokeStyle = PALETTE.waterMist;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (let wx = -halfW; wx <= halfW; wx += 4) {
+        const wave = Math.sin(wx * 0.22 + elapsed * 4.2) * 1.5;
+        if (wx === -halfW) {
+          ctx.moveTo(basin.x + wx, waterTop + wave);
+        } else {
+          ctx.lineTo(basin.x + wx, waterTop + wave);
+        }
+      }
+      ctx.stroke();
+
+      // Rising micro-bubbles inside basin
+      for (const b of bubbles) {
+        const bx = basin.x + b.dx + Math.sin(elapsed * 3 + b.phase) * 1.8;
+        const by = waterTop + 2 + b.y;
+        ctx.beginPath();
+        ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(186, 230, 253, 0.72)";
+        ctx.fill();
+      }
+
+      // Expanding surface ripples when droplets land
+      for (const r of ripples) {
+        if (!r.active) continue;
+        ctx.globalAlpha = r.alpha;
+        ctx.strokeStyle = PALETTE.cyanBright;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(basin.x, waterTop + 1, r.radius, r.radius * 0.34, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 5. Swelling & falling nozzle droplet
+      if (nozzleDrip.falling) {
+        this.drawWaterDroplet(
+          ctx,
+          config.nozzle.x,
+          nozzleDrip.y,
+          3.4,
+          Math.PI * 0.5,
+          false
+        );
+      } else {
+        const swellRadius = 1.6 + nozzleDrip.swell * 2.2;
+        this.drawWaterDroplet(
+          ctx,
+          config.nozzle.x,
+          config.nozzle.y + 4 + nozzleDrip.swell * 2,
+          swellRadius,
+          Math.PI * 0.5,
+          true
+        );
+      }
+    }
+  },
+
   renderBackgroundLayer(state) {
     const ctx = this.ctx;
     const { logicalWidth, logicalHeight } = GAME_CONFIG;
@@ -897,7 +1279,6 @@ const CanvasRenderer = {
       ctx.fillRect(0, 0, logicalWidth, logicalHeight);
     }
 
-    // Soft breathing bioluminescence around trees and central hub
     ctx.save();
     for (const anchor of GLOW_ANCHORS) {
       const breath = 0.72 + 0.28 * Math.sin(elapsed * 1.4 + anchor.phase);
@@ -919,7 +1300,6 @@ const CanvasRenderer = {
     }
     ctx.restore();
 
-    // Pulsing junction node aura rings
     ctx.save();
     for (const node of NETWORK_NODES) {
       const pulse = 0.45 + 0.35 * Math.sin(elapsed * 2.4 + node.phase);
@@ -933,7 +1313,6 @@ const CanvasRenderer = {
     }
     ctx.restore();
 
-    // Smooth energy bio-pulses gliding along main & branching pathways
     ctx.save();
     for (let i = 0; i < ALL_PATHWAY_SEGMENTS.length; i++) {
       const seg = ALL_PATHWAY_SEGMENTS[i];
@@ -953,7 +1332,6 @@ const CanvasRenderer = {
     }
     ctx.restore();
 
-    // Drifting glowing green and cyan spore particles
     ctx.save();
     for (const p of state.environment.particles) {
       const twinkle =
@@ -975,9 +1353,6 @@ const CanvasRenderer = {
     ctx.restore();
   },
 
-  /**
-   * Renders subtle level-aware atmospheric glow over the grove.
-   */
   renderEnvironmentLayer(state) {
     const ctx = this.ctx;
     const { logicalWidth, logicalHeight } = GAME_CONFIG;
@@ -1005,13 +1380,14 @@ const CanvasRenderer = {
     if (!this.ctx) return;
     this.clear();
     this.renderBackgroundLayer(state);
+    this.renderSiphonLayer(state);
     this.renderEnvironmentLayer(state);
   },
 };
 
 /**
  * Core Game Engine — orchestrates state environment, level/score/timer tracking,
- * requestAnimationFrame() loop, and rendering synchronization.
+ * water-drip siphon animation updates, requestAnimationFrame() loop, and rendering.
  */
 const GameEngine = {
   getCurrentLevel() {
@@ -1114,6 +1490,76 @@ const GameEngine = {
     }
   },
 
+  /**
+   * Advances smooth water droplet motion, water flow offset, falling drips, and basin ripples.
+   */
+  updateSiphons(deltaTime) {
+    const level = this.getCurrentLevel();
+    const speed = level.siphonSpeed || 0.24;
+
+    for (const siphon of gameState.environment.siphons) {
+      const { config, pipeDroplets, nozzleDrip, ceilingDrip, ripples, bubbles } = siphon;
+
+      // Advance continuous pipe flow wave and droplets
+      siphon.flowOffset = (siphon.flowOffset + deltaTime * 68) % 30;
+      for (const drop of pipeDroplets) {
+        drop.progress = (drop.progress + speed * deltaTime) % 1;
+      }
+
+      // Advance ceiling condensation drip into funnel
+      ceilingDrip.vy += 120 * deltaTime;
+      ceilingDrip.y += ceilingDrip.vy * deltaTime;
+      if (ceilingDrip.y >= config.funnel.y + 8) {
+        ceilingDrip.y = config.ceilingStartY;
+        ceilingDrip.vy = 26;
+      }
+
+      // Swell -> detach -> fall into basin -> spawn ripple
+      const waterSurfaceY = config.basin.y + 11;
+      if (!nozzleDrip.falling) {
+        nozzleDrip.swell += deltaTime * (0.95 + speed);
+        if (nozzleDrip.swell >= 1) {
+          nozzleDrip.swell = 0;
+          nozzleDrip.falling = true;
+          nozzleDrip.y = config.nozzle.y + 6;
+          nozzleDrip.vy = 24;
+        }
+      } else {
+        nozzleDrip.vy += 260 * deltaTime;
+        nozzleDrip.y += nozzleDrip.vy * deltaTime;
+        if (nozzleDrip.y >= waterSurfaceY) {
+          nozzleDrip.falling = false;
+          nozzleDrip.y = config.nozzle.y + 4;
+          nozzleDrip.vy = 0;
+
+          const slot = ripples.find((r) => !r.active) || ripples[0];
+          slot.active = true;
+          slot.radius = 2;
+          slot.alpha = 0.9;
+        }
+      }
+
+      // Expand & fade basin surface ripples
+      for (const r of ripples) {
+        if (!r.active) continue;
+        r.radius += deltaTime * 22;
+        r.alpha -= deltaTime * 1.15;
+        if (r.alpha <= 0) {
+          r.active = false;
+          r.alpha = 0;
+        }
+      }
+
+      // Rise micro-bubbles inside basin
+      for (const b of bubbles) {
+        b.y -= b.speed * deltaTime;
+        if (b.y <= 1) {
+          b.y = config.basin.height - 15;
+        }
+      }
+    }
+  },
+
   update(deltaTime) {
     const { loop, environment, timer } = gameState;
 
@@ -1129,6 +1575,8 @@ const GameEngine = {
       }
       p.x = p.baseX + Math.sin(loop.totalElapsed * p.swaySpeed + p.phase) * p.swayAmp;
     }
+
+    this.updateSiphons(deltaTime);
 
     if (timer.isTicking) {
       timer.elapsed += deltaTime;
