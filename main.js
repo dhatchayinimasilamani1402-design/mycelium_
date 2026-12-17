@@ -1,17 +1,15 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 02: HTML5 Canvas Structure
- * Sets up responsive 1000x600 canvas initialization (with DPR scaling),
- * layered dark underground fungal background rendering, and screen layout.
- * No gameplay mechanics are implemented yet.
+ * Hyphae Network Clepsydra — Phase 03: Main Menu
+ * Implements an interactive dark underground fungal main menu with
+ * glowing green and cyan visual effects, plus Play Game, Level Selection,
+ * and Instructions screen navigation. No gameplay mechanics are implemented yet.
  */
 
 const GAME_CONFIG = {
   title: "HYPHAE NETWORK CLEPSYDRA",
   subtitle: "Subterranean Mycelial Time-Trial Racing",
-  welcomeMessage:
-    "Welcome to the subterranean mycelial circuit. Canvas structure initialized for Phase 02.",
   logicalWidth: 1000,
   logicalHeight: 600,
   maxDpr: 2,
@@ -19,43 +17,100 @@ const GAME_CONFIG = {
 
 const LAYOUT = {
   padding: 20,
-  headerHeight: 56,
-  footerHeight: 46,
+  headerHeight: 54,
+  footerHeight: 44,
   arenaTop: 72,
-  arenaBottom: 534,
+  arenaBottom: 538,
   arenaLeft: 28,
   arenaRight: 972,
 };
 
 const PALETTE = {
-  soilTop: "#050907",
-  soilMid: "#0a1310",
-  soilDeep: "#060a08",
-  cavernGlow: "rgba(52, 211, 153, 0.08)",
-  amberGlow: "rgba(251, 191, 36, 0.04)",
-  strataLine: "rgba(110, 231, 183, 0.035)",
-  hyphaePrimary: "rgba(94, 234, 212, 0.16)",
-  hyphaeSecondary: "rgba(167, 243, 208, 0.08)",
-  sporeMint: "rgba(110, 231, 183, 0.6)",
-  sporeAmber: "rgba(251, 191, 36, 0.5)",
-  chromeFill: "rgba(6, 12, 10, 0.78)",
-  chromeBorder: "rgba(110, 231, 183, 0.2)",
-  arenaBorder: "rgba(110, 231, 183, 0.14)",
-  cardFill: "rgba(7, 13, 11, 0.84)",
-  cardBorder: "rgba(110, 231, 183, 0.3)",
-  titleText: "#e6fff5",
+  soilTop: "#030706",
+  soilMid: "#081412",
+  soilDeep: "#040808",
+  greenGlow: "rgba(52, 211, 153, 0.14)",
+  cyanGlow: "rgba(34, 211, 238, 0.12)",
+  strataLine: "rgba(103, 232, 249, 0.04)",
+  hyphaeGreen: "rgba(52, 211, 153, 0.22)",
+  hyphaeCyan: "rgba(34, 211, 238, 0.18)",
+  sporeGreen: "#4ade80",
+  sporeCyan: "#22d3ee",
+  chromeFill: "rgba(5, 13, 12, 0.82)",
+  chromeBorder: "rgba(34, 211, 238, 0.22)",
+  arenaBorder: "rgba(52, 211, 153, 0.16)",
+  panelFill: "rgba(6, 15, 14, 0.86)",
+  panelBorder: "rgba(52, 211, 153, 0.34)",
+  titleText: "#ecfdf5",
+  accentGreen: "#4ade80",
   accentMint: "#6ee7b7",
-  accentAmber: "#fbbf24",
-  bodyText: "#a4c2b6",
-  mutedText: "#6f8f82",
+  accentCyan: "#22d3ee",
+  bodyText: "#a7cfc7",
+  mutedText: "#6f9890",
 };
 
+const LEVELS = [
+  {
+    id: 1,
+    code: "SECTOR 01",
+    name: "Spore Hollow",
+    difficulty: "Initiate",
+    clepsydraFlow: "Calm Flow",
+    description: "Wide bioluminescent roots and gentle mycelial curves.",
+    accent: PALETTE.accentGreen,
+  },
+  {
+    id: 2,
+    code: "SECTOR 02",
+    name: "Cyan Veil Cavern",
+    difficulty: "Adept",
+    clepsydraFlow: "Steady Tide",
+    description: "Narrowing crystalline tunnels lined with glowing cyan caps.",
+    accent: PALETTE.accentCyan,
+  },
+  {
+    id: 3,
+    code: "SECTOR 03",
+    name: "Abyssal Clepsydra",
+    difficulty: "Master",
+    clepsydraFlow: "Rapid Surge",
+    description: "Deep subterranean labyrinth under intense time-drip pressure.",
+    accent: PALETTE.accentMint,
+  },
+];
+
+const INSTRUCTION_CARDS = [
+  {
+    badge: "01 • NETWORK NAVIGATION",
+    title: "Ride the Hyphae",
+    detail: "Steer your spore vessel along illuminated underground fungal filaments.",
+    accent: PALETTE.accentGreen,
+  },
+  {
+    badge: "02 • CLEPSYDRA CLOCK",
+    title: "Beat the Drip Timer",
+    detail: "The subterranean water-clock drains continuously—reach checkpoints in time.",
+    accent: PALETTE.accentCyan,
+  },
+  {
+    badge: "03 • SPORE RESONANCE",
+    title: "Chain Glowing Nodes",
+    detail: "Collect emerald and cyan spores to charge momentum across deep caverns.",
+    accent: PALETTE.accentMint,
+  },
+];
+
 /**
- * Core game state and canvas references initialized for future phases.
+ * Core game state and UI interaction state.
  */
 const gameState = {
-  phase: "canvas-structure",
-  screen: "welcome",
+  phase: "main-menu",
+  screen: "menu", // "menu" | "play" | "levels" | "instructions"
+  selectedLevelId: 1,
+  hoveredButtonId: null,
+  pressedButtonId: null,
+  focusedButtonIndex: 0,
+  buttons: [],
   isInitialized: false,
   isRunning: false,
   dpr: 1,
@@ -74,42 +129,46 @@ const gameState = {
  * Subterranean hyphae branch curves rendered along the cavern margins.
  */
 const BACKGROUND_HYPHAE = [
-  { startX: 0, startY: 130, cp1X: 150, cp1Y: 85, cp2X: 245, cp2Y: 210, endX: 405, endY: 160, width: 2.2 },
-  { startX: 170, startY: 124, cp1X: 225, cp1Y: 64, cp2X: 295, cp2Y: 46, endX: 375, endY: 18, width: 1.3 },
-  { startX: 0, startY: 475, cp1X: 145, cp1Y: 432, cp2X: 260, cp2Y: 530, endX: 430, endY: 496, width: 2.0 },
-  { startX: 205, startY: 470, cp1X: 255, cp1Y: 536, cp2X: 315, cp2Y: 572, endX: 392, endY: 596, width: 1.2 },
-  { startX: 1000, startY: 118, cp1X: 830, cp1Y: 176, cp2X: 740, cp2Y: 82, endX: 592, endY: 144, width: 2.2 },
-  { startX: 820, startY: 140, cp1X: 774, cp1Y: 74, cp2X: 710, cp2Y: 44, endX: 650, endY: 4, width: 1.3 },
-  { startX: 1000, startY: 486, cp1X: 840, cp1Y: 430, cp2X: 730, cp2Y: 538, endX: 578, endY: 478, width: 2.0 },
-  { startX: 785, startY: 482, cp1X: 736, cp1Y: 542, cp2X: 678, cp2Y: 574, endX: 618, endY: 598, width: 1.2 },
+  { startX: 0, startY: 125, cp1X: 155, cp1Y: 82, cp2X: 250, cp2Y: 215, endX: 415, endY: 158, width: 2.3, tone: "green" },
+  { startX: 168, startY: 118, cp1X: 222, cp1Y: 60, cp2X: 298, cp2Y: 42, endX: 382, endY: 16, width: 1.4, tone: "cyan" },
+  { startX: 0, startY: 478, cp1X: 145, cp1Y: 432, cp2X: 265, cp2Y: 534, endX: 438, endY: 492, width: 2.1, tone: "cyan" },
+  { startX: 205, startY: 470, cp1X: 258, cp1Y: 536, cp2X: 320, cp2Y: 572, endX: 396, endY: 598, width: 1.3, tone: "green" },
+  { startX: 1000, startY: 116, cp1X: 830, cp1Y: 176, cp2X: 736, cp2Y: 80, endX: 588, endY: 144, width: 2.3, tone: "cyan" },
+  { startX: 820, startY: 138, cp1X: 772, cp1Y: 72, cp2X: 710, cp2Y: 42, endX: 650, endY: 4, width: 1.4, tone: "green" },
+  { startX: 1000, startY: 486, cp1X: 840, cp1Y: 430, cp2X: 728, cp2Y: 538, endX: 572, endY: 476, width: 2.1, tone: "green" },
+  { startX: 784, startY: 482, cp1X: 736, cp1Y: 542, cp2X: 676, cp2Y: 574, endX: 616, endY: 598, width: 1.3, tone: "cyan" },
 ];
 
 /**
- * Ambient bioluminescent spore coordinates in logical 1000x600 space.
+ * Decorative glowing mushroom silhouettes along the subterranean cavern floor.
+ */
+const FUNGAL_CAPS = [
+  { x: 76, y: 532, stemH: 34, capW: 36, capH: 18, color: PALETTE.accentGreen },
+  { x: 114, y: 534, stemH: 22, capW: 24, capH: 12, color: PALETTE.accentCyan },
+  { x: 892, y: 532, stemH: 32, capW: 34, capH: 17, color: PALETTE.accentCyan },
+  { x: 928, y: 534, stemH: 20, capW: 22, capH: 11, color: PALETTE.accentGreen },
+];
+
+/**
+ * Ambient bioluminescent spores drifting in the dark cavern.
  */
 const AMBIENT_SPORES = [
-  { x: 92, y: 108, radius: 2.1, phase: 0.2, color: PALETTE.sporeMint },
-  { x: 242, y: 196, radius: 1.6, phase: 1.4, color: PALETTE.sporeAmber },
-  { x: 136, y: 332, radius: 2.5, phase: 2.1, color: PALETTE.sporeMint },
-  { x: 84, y: 504, radius: 1.8, phase: 3.0, color: PALETTE.sporeAmber },
-  { x: 334, y: 520, radius: 2.0, phase: 0.9, color: PALETTE.sporeMint },
-  { x: 476, y: 96, radius: 1.7, phase: 2.6, color: PALETTE.sporeMint },
-  { x: 672, y: 102, radius: 2.2, phase: 1.8, color: PALETTE.sporeAmber },
-  { x: 868, y: 178, radius: 2.4, phase: 0.5, color: PALETTE.sporeMint },
-  { x: 916, y: 326, radius: 1.9, phase: 2.9, color: PALETTE.sporeMint },
-  { x: 834, y: 506, radius: 2.1, phase: 1.1, color: PALETTE.sporeAmber },
-  { x: 686, y: 518, radius: 1.6, phase: 3.4, color: PALETTE.sporeMint },
-  { x: 524, y: 522, radius: 1.9, phase: 2.2, color: PALETTE.sporeMint },
+  { x: 86, y: 110, radius: 2.2, phase: 0.2, speed: 0.7, drift: 7, color: PALETTE.sporeGreen },
+  { x: 196, y: 202, radius: 1.8, phase: 1.3, speed: 0.9, drift: 5, color: PALETTE.sporeCyan },
+  { x: 132, y: 334, radius: 2.6, phase: 2.1, speed: 0.6, drift: 8, color: PALETTE.sporeGreen },
+  { x: 90, y: 468, radius: 1.9, phase: 3.0, speed: 0.8, drift: 6, color: PALETTE.sporeCyan },
+  { x: 254, y: 492, radius: 2.1, phase: 0.9, speed: 0.7, drift: 6, color: PALETTE.sporeGreen },
+  { x: 468, y: 92, radius: 1.8, phase: 2.6, speed: 0.9, drift: 5, color: PALETTE.sporeCyan },
+  { x: 678, y: 100, radius: 2.3, phase: 1.8, speed: 0.65, drift: 7, color: PALETTE.sporeGreen },
+  { x: 874, y: 178, radius: 2.5, phase: 0.5, speed: 0.75, drift: 8, color: PALETTE.sporeCyan },
+  { x: 912, y: 326, radius: 2.0, phase: 2.9, speed: 0.85, drift: 6, color: PALETTE.sporeGreen },
+  { x: 836, y: 462, radius: 2.2, phase: 1.1, speed: 0.7, drift: 7, color: PALETTE.sporeCyan },
+  { x: 742, y: 498, radius: 1.7, phase: 3.4, speed: 0.9, drift: 5, color: PALETTE.sporeGreen },
+  { x: 540, y: 504, radius: 2.0, phase: 2.2, speed: 0.75, drift: 6, color: PALETTE.sporeCyan },
 ];
 
 /**
- * Safely draws a rounded rectangle path with fallback for older contexts.
- * @param {CanvasRenderingContext2D} context
- * @param {number} x
- * @param {number} y
- * @param {number} width
- * @param {number} height
- * @param {number} radius
+ * Safely traces a rounded rectangle path with fallback for older contexts.
  */
 function traceRoundedRect(context, x, y, width, height, radius) {
   context.beginPath();
@@ -121,8 +180,32 @@ function traceRoundedRect(context, x, y, width, height, radius) {
 }
 
 /**
+ * Evaluates a point along a cubic Bezier curve for t in [0, 1].
+ */
+function getCubicBezierPoint(curve, t) {
+  const u = 1 - t;
+  const tt = t * t;
+  const uu = u * u;
+  const uuu = uu * u;
+  const ttt = tt * t;
+
+  return {
+    x:
+      uuu * curve.startX +
+      3 * uu * t * curve.cp1X +
+      3 * u * tt * curve.cp2X +
+      ttt * curve.endX,
+    y:
+      uuu * curve.startY +
+      3 * uu * t * curve.cp1Y +
+      3 * u * tt * curve.cp2Y +
+      ttt * curve.endY,
+  };
+}
+
+/**
  * Initializes the canvas element, 2D context, and DPR-aware backing resolution.
- * @returns {boolean} True when initialization succeeds.
+ * @returns {boolean}
  */
 function initCanvas() {
   const canvas = document.getElementById("gameCanvas");
@@ -159,7 +242,7 @@ function configureCanvasResolution() {
 }
 
 /**
- * Pre-renders the static underground fungal background onto an offscreen buffer.
+ * Pre-renders static dark subterranean layers onto an offscreen canvas buffer.
  */
 function buildBackgroundBuffer() {
   const { logicalWidth, logicalHeight } = GAME_CONFIG;
@@ -170,7 +253,7 @@ function buildBackgroundBuffer() {
   const bctx = buffer.getContext("2d");
   if (!bctx) return null;
 
-  // Deep soil gradient
+  // Deep underground soil backdrop
   const soilGradient = bctx.createLinearGradient(0, 0, 0, logicalHeight);
   soilGradient.addColorStop(0, PALETTE.soilTop);
   soilGradient.addColorStop(0.5, PALETTE.soilMid);
@@ -178,38 +261,38 @@ function buildBackgroundBuffer() {
   bctx.fillStyle = soilGradient;
   bctx.fillRect(0, 0, logicalWidth, logicalHeight);
 
-  // Subtle cavern ambient luminescence
-  const mintGlow = bctx.createRadialGradient(
-    logicalWidth / 2,
-    logicalHeight / 2,
-    40,
-    logicalWidth / 2,
-    logicalHeight / 2,
-    490
+  // Dual green & cyan cavern ambient luminescence
+  const greenGlow = bctx.createRadialGradient(
+    logicalWidth * 0.34,
+    logicalHeight * 0.42,
+    30,
+    logicalWidth * 0.34,
+    logicalHeight * 0.42,
+    430
   );
-  mintGlow.addColorStop(0, PALETTE.cavernGlow);
-  mintGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-  bctx.fillStyle = mintGlow;
+  greenGlow.addColorStop(0, PALETTE.greenGlow);
+  greenGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  bctx.fillStyle = greenGlow;
   bctx.fillRect(0, 0, logicalWidth, logicalHeight);
 
-  const amberGlow = bctx.createRadialGradient(
-    logicalWidth * 0.82,
-    logicalHeight * 0.25,
-    20,
-    logicalWidth * 0.82,
-    logicalHeight * 0.25,
-    300
+  const cyanGlow = bctx.createRadialGradient(
+    logicalWidth * 0.68,
+    logicalHeight * 0.56,
+    30,
+    logicalWidth * 0.68,
+    logicalHeight * 0.56,
+    420
   );
-  amberGlow.addColorStop(0, PALETTE.amberGlow);
-  amberGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-  bctx.fillStyle = amberGlow;
+  cyanGlow.addColorStop(0, PALETTE.cyanGlow);
+  cyanGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  bctx.fillStyle = cyanGlow;
   bctx.fillRect(0, 0, logicalWidth, logicalHeight);
 
   // Subtle horizontal soil strata lines
   bctx.save();
   bctx.strokeStyle = PALETTE.strataLine;
   bctx.lineWidth = 1;
-  for (let y = 90; y < logicalHeight; y += 72) {
+  for (let y = 92; y < logicalHeight; y += 70) {
     bctx.beginPath();
     bctx.moveTo(0, y);
     bctx.bezierCurveTo(
@@ -239,8 +322,38 @@ function buildBackgroundBuffer() {
       strand.endY
     );
     bctx.strokeStyle =
-      strand.width > 1.5 ? PALETTE.hyphaePrimary : PALETTE.hyphaeSecondary;
+      strand.tone === "cyan" ? PALETTE.hyphaeCyan : PALETTE.hyphaeGreen;
     bctx.lineWidth = strand.width;
+    bctx.stroke();
+  }
+  bctx.restore();
+
+  // Subtle glowing fungal silhouettes along bottom corners
+  bctx.save();
+  for (const cap of FUNGAL_CAPS) {
+    bctx.strokeStyle = "rgba(167, 243, 208, 0.16)";
+    bctx.lineWidth = 2.5;
+    bctx.beginPath();
+    bctx.moveTo(cap.x, cap.y);
+    bctx.quadraticCurveTo(cap.x - 3, cap.y - cap.stemH * 0.5, cap.x, cap.y - cap.stemH);
+    bctx.stroke();
+
+    bctx.fillStyle = "rgba(6, 22, 19, 0.9)";
+    bctx.strokeStyle = cap.color;
+    bctx.globalAlpha = 0.35;
+    bctx.lineWidth = 1.5;
+    bctx.beginPath();
+    bctx.ellipse(
+      cap.x,
+      cap.y - cap.stemH,
+      cap.capW * 0.5,
+      cap.capH * 0.55,
+      0,
+      Math.PI,
+      0
+    );
+    bctx.closePath();
+    bctx.fill();
     bctx.stroke();
   }
   bctx.restore();
@@ -249,9 +362,7 @@ function buildBackgroundBuffer() {
 }
 
 /**
- * Draws the underground background buffer and subtle ambient bioluminescent spores.
- * @param {CanvasRenderingContext2D} context
- * @param {number} elapsedSeconds
+ * Draws the underground background, animated hyphae bio-pulses, and drifting spores.
  */
 function drawBackground(context, elapsedSeconds) {
   const { logicalWidth, logicalHeight } = GAME_CONFIG;
@@ -263,19 +374,43 @@ function drawBackground(context, elapsedSeconds) {
     context.fillRect(0, 0, logicalWidth, logicalHeight);
   }
 
-  // Softly pulsing ambient fungal spores (visual atmosphere only)
+  // Animated glowing pulses drifting along select hyphae filaments
   context.save();
-  for (const spore of AMBIENT_SPORES) {
-    const pulse = 0.7 + 0.3 * Math.sin(elapsedSeconds * 1.6 + spore.phase);
-    context.globalAlpha = pulse;
+  for (let i = 0; i < BACKGROUND_HYPHAE.length; i += 2) {
+    const strand = BACKGROUND_HYPHAE[i];
+    const t = ((elapsedSeconds * 0.16 + i * 0.23) % 1 + 1) % 1;
+    const pt = getCubicBezierPoint(strand, t);
+    const pulseColor = strand.tone === "cyan" ? PALETTE.sporeCyan : PALETTE.sporeGreen;
 
     context.beginPath();
-    context.arc(spore.x, spore.y, spore.radius * 3.4, 0, Math.PI * 2);
-    context.fillStyle = "rgba(110, 231, 183, 0.08)";
+    context.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+    context.fillStyle =
+      strand.tone === "cyan" ? "rgba(34, 211, 238, 0.12)" : "rgba(74, 222, 128, 0.12)";
     context.fill();
 
     context.beginPath();
-    context.arc(spore.x, spore.y, spore.radius, 0, Math.PI * 2);
+    context.arc(pt.x, pt.y, 2.3, 0, Math.PI * 2);
+    context.fillStyle = pulseColor;
+    context.fill();
+  }
+  context.restore();
+
+  // Ambient glowing green and cyan spores
+  context.save();
+  for (const spore of AMBIENT_SPORES) {
+    const pulse = 0.65 + 0.35 * Math.sin(elapsedSeconds * 1.8 + spore.phase);
+    const offsetY = Math.sin(elapsedSeconds * spore.speed + spore.phase) * spore.drift;
+    const py = spore.y + offsetY;
+
+    context.globalAlpha = pulse * 0.22;
+    context.beginPath();
+    context.arc(spore.x, py, spore.radius * 4.2, 0, Math.PI * 2);
+    context.fillStyle = spore.color;
+    context.fill();
+
+    context.globalAlpha = pulse;
+    context.beginPath();
+    context.arc(spore.x, py, spore.radius, 0, Math.PI * 2);
     context.fillStyle = spore.color;
     context.fill();
   }
@@ -283,58 +418,69 @@ function drawBackground(context, elapsedSeconds) {
 }
 
 /**
- * Draws a decorative clepsydra (water-clock) icon in the top header bar.
- * @param {CanvasRenderingContext2D} context
- * @param {number} centerX
- * @param {number} centerY
+ * Draws an animated glowing clepsydra emblem in the header bar or title banner.
  */
-function drawClepsydraEmblem(context, centerX, centerY) {
+function drawClepsydraEmblem(context, centerX, centerY, scale, elapsedSeconds) {
   context.save();
-  context.strokeStyle = PALETTE.accentMint;
-  context.fillStyle = "rgba(110, 231, 183, 0.16)";
-  context.lineWidth = 1.5;
+  context.translate(centerX, centerY);
+  context.scale(scale, scale);
 
-  // Upper vessel
+  const glow = context.createRadialGradient(0, 0, 2, 0, 0, 20);
+  glow.addColorStop(0, "rgba(34, 211, 238, 0.28)");
+  glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  context.fillStyle = glow;
   context.beginPath();
-  context.moveTo(centerX - 8, centerY - 10);
-  context.lineTo(centerX + 8, centerY - 10);
-  context.lineTo(centerX + 2, centerY - 1);
-  context.lineTo(centerX - 2, centerY - 1);
+  context.arc(0, 0, 20, 0, Math.PI * 2);
+  context.fill();
+
+  context.strokeStyle = PALETTE.accentCyan;
+  context.fillStyle = "rgba(52, 211, 153, 0.16)";
+  context.lineWidth = 1.6;
+
+  // Upper chamber
+  context.beginPath();
+  context.moveTo(-9, -11);
+  context.lineTo(9, -11);
+  context.lineTo(2, -1);
+  context.lineTo(-2, -1);
   context.closePath();
   context.fill();
   context.stroke();
 
-  // Lower vessel
+  // Lower chamber
   context.beginPath();
-  context.moveTo(centerX - 2, centerY + 1);
-  context.lineTo(centerX + 2, centerY + 1);
-  context.lineTo(centerX + 8, centerY + 10);
-  context.lineTo(centerX - 8, centerY + 10);
+  context.moveTo(-2, 1);
+  context.lineTo(2, 1);
+  context.lineTo(9, 11);
+  context.lineTo(-9, 11);
   context.closePath();
   context.stroke();
 
-  // Ambient amber droplet
+  // Animated falling glowing droplet
+  const dropProgress = (elapsedSeconds * 0.85) % 1;
+  const dropY = 1 + dropProgress * 7.5;
   context.beginPath();
-  context.arc(centerX, centerY + 5, 2, 0, Math.PI * 2);
-  context.fillStyle = PALETTE.accentAmber;
+  context.arc(0, dropY, 1.8, 0, Math.PI * 2);
+  context.fillStyle = PALETTE.accentGreen;
   context.fill();
+
   context.restore();
 }
 
 /**
- * Draws the structured game screen layout: header bar, cavern viewport frame, and footer bar.
- * @param {CanvasRenderingContext2D} context
+ * Draws the persistent top header, arena border frame, and bottom status bar.
  */
-function drawScreenLayout(context) {
+function drawScreenChrome(context, elapsedSeconds) {
   const { logicalWidth, logicalHeight } = GAME_CONFIG;
   const { padding, headerHeight, footerHeight, arenaLeft, arenaTop, arenaRight, arenaBottom } =
     LAYOUT;
+  const barWidth = logicalWidth - padding * 2;
+  const activeLevel = LEVELS.find((lvl) => lvl.id === gameState.selectedLevelId) || LEVELS[0];
 
   context.save();
 
-  // 1. Top header bar
+  // Top bar
   const headerY = 12;
-  const barWidth = logicalWidth - padding * 2;
   context.fillStyle = PALETTE.chromeFill;
   context.strokeStyle = PALETTE.chromeBorder;
   context.lineWidth = 1;
@@ -342,22 +488,25 @@ function drawScreenLayout(context) {
   context.fill();
   context.stroke();
 
-  context.textBaseline = "middle";
   const headerMidY = headerY + (headerHeight - 12) / 2;
+  context.textBaseline = "middle";
+  context.font = "600 12px 'Segoe UI', system-ui, sans-serif";
 
   context.textAlign = "left";
   context.fillStyle = PALETTE.accentMint;
-  context.font = "600 12px 'Segoe UI', system-ui, sans-serif";
   context.fillText("MYCELIAL CIRCUIT  •  1000×600", padding + 16, headerMidY);
 
-  drawClepsydraEmblem(context, logicalWidth / 2, headerMidY);
+  drawClepsydraEmblem(context, logicalWidth / 2, headerMidY, 0.9, elapsedSeconds);
 
   context.textAlign = "right";
-  context.fillStyle = PALETTE.mutedText;
-  context.font = "600 12px 'Segoe UI', system-ui, sans-serif";
-  context.fillText("PHASE 02  •  CANVAS READY", logicalWidth - padding - 16, headerMidY);
+  context.fillStyle = PALETTE.accentCyan;
+  context.fillText(
+    `${activeLevel.code}: ${activeLevel.name.toUpperCase()}`,
+    logicalWidth - padding - 16,
+    headerMidY
+  );
 
-  // 2. Main subterranean playfield frame (structural boundary for future track rendering)
+  // Arena frame
   const arenaWidth = arenaRight - arenaLeft;
   const arenaHeight = arenaBottom - arenaTop;
   context.strokeStyle = PALETTE.arenaBorder;
@@ -365,21 +514,20 @@ function drawScreenLayout(context) {
   traceRoundedRect(context, arenaLeft, arenaTop, arenaWidth, arenaHeight, 12);
   context.stroke();
 
-  // Corner mycelial nodes along the playfield frame
   const corners = [
-    [arenaLeft, arenaTop],
-    [arenaRight, arenaTop],
-    [arenaLeft, arenaBottom],
-    [arenaRight, arenaBottom],
+    [arenaLeft, arenaTop, PALETTE.accentGreen],
+    [arenaRight, arenaTop, PALETTE.accentCyan],
+    [arenaLeft, arenaBottom, PALETTE.accentCyan],
+    [arenaRight, arenaBottom, PALETTE.accentGreen],
   ];
-  for (const [cx, cy] of corners) {
+  for (const [cx, cy, color] of corners) {
     context.beginPath();
     context.arc(cx, cy, 3.5, 0, Math.PI * 2);
-    context.fillStyle = PALETTE.accentMint;
+    context.fillStyle = color;
     context.fill();
   }
 
-  // 3. Bottom status bar (layout placeholders only — no active gameplay metrics)
+  // Bottom bar
   const footerY = logicalHeight - footerHeight - 8;
   context.fillStyle = PALETTE.chromeFill;
   context.strokeStyle = PALETTE.chromeBorder;
@@ -392,67 +540,617 @@ function drawScreenLayout(context) {
   context.fillStyle = PALETTE.mutedText;
 
   context.textAlign = "left";
-  context.fillText("TRACK LAYER: STANDBY", padding + 16, footerMidY);
+  context.fillText("PHASE 03  •  MAIN MENU ACTIVE", padding + 16, footerMidY);
 
   context.textAlign = "center";
-  context.fillText("CLEPSYDRA: IDLE", logicalWidth / 2, footerMidY);
+  context.fillText(
+    gameState.screen === "menu"
+      ? "CLICK BUTTON OR USE ↑ ↓ + ENTER"
+      : "CLICK BACK OR PRESS ESC FOR MAIN MENU",
+    logicalWidth / 2,
+    footerMidY
+  );
 
   context.textAlign = "right";
-  context.fillText("GAMEPLAY: PENDING PHASE 03", logicalWidth - padding - 16, footerMidY);
+  context.fillText("GAMEPLAY: PENDING NEXT PHASE", logicalWidth - padding - 16, footerMidY);
 
   context.restore();
 }
 
 /**
- * Draws the central welcome panel inside the playfield frame.
- * @param {CanvasRenderingContext2D} context
+ * Draws an interactive button with glowing green/cyan hover, focus, and active states.
  */
-function drawWelcomePanel(context) {
-  const { logicalWidth, logicalHeight, title, subtitle, welcomeMessage } = GAME_CONFIG;
-  const centerX = logicalWidth / 2;
-  const centerY = logicalHeight / 2 + 4;
-  const boxWidth = 740;
-  const boxHeight = 232;
-  const boxX = centerX - boxWidth / 2;
-  const boxY = centerY - boxHeight / 2;
+function drawInteractiveButton(context, button, isHovered, isPressed, isFocused) {
+  const isHighlighted = isHovered || isFocused;
+  const offsetY = isPressed ? 2 : 0;
+  const x = button.x;
+  const y = button.y + offsetY;
+  const { width, height, variant = "secondary" } = button;
 
   context.save();
 
-  context.fillStyle = PALETTE.cardFill;
-  context.strokeStyle = PALETTE.cardBorder;
+  // Outer bioluminescent aura on hover/focus or primary variant
+  if (isHighlighted || variant === "primary") {
+    context.shadowColor =
+      variant === "primary"
+        ? "rgba(52, 211, 153, 0.45)"
+        : "rgba(34, 211, 238, 0.35)";
+    context.shadowBlur = isHighlighted ? 22 : 12;
+  }
+
+  // Button fill gradient
+  const grad = context.createLinearGradient(x, y, x + width, y + height);
+  if (variant === "primary") {
+    grad.addColorStop(
+      0,
+      isHighlighted ? "rgba(16, 185, 129, 0.36)" : "rgba(16, 185, 129, 0.22)"
+    );
+    grad.addColorStop(
+      1,
+      isHighlighted ? "rgba(6, 182, 212, 0.34)" : "rgba(6, 182, 212, 0.18)"
+    );
+  } else if (button.selected) {
+    grad.addColorStop(0, "rgba(16, 185, 129, 0.26)");
+    grad.addColorStop(1, "rgba(34, 211, 238, 0.22)");
+  } else {
+    grad.addColorStop(
+      0,
+      isHighlighted ? "rgba(13, 38, 35, 0.94)" : "rgba(7, 20, 18, 0.86)"
+    );
+    grad.addColorStop(
+      1,
+      isHighlighted ? "rgba(10, 34, 40, 0.94)" : "rgba(6, 16, 18, 0.86)"
+    );
+  }
+
+  context.fillStyle = grad;
+  traceRoundedRect(context, x, y, width, height, button.radius || 10);
+  context.fill();
+
+  context.shadowBlur = 0;
+
+  // Border stroke
+  let strokeColor = "rgba(52, 211, 153, 0.35)";
+  if (variant === "primary") {
+    strokeColor = isHighlighted ? "#6ee7b7" : "rgba(52, 211, 153, 0.72)";
+  } else if (button.selected) {
+    strokeColor = PALETTE.accentCyan;
+  } else if (isHighlighted) {
+    strokeColor = PALETTE.accentCyan;
+  }
+
+  context.strokeStyle = strokeColor;
+  context.lineWidth = isHighlighted || button.selected ? 2 : 1.3;
+  traceRoundedRect(context, x, y, width, height, button.radius || 10);
+  context.stroke();
+
+  // Left glowing spore dot accent for menu buttons
+  if (button.showAccentDot !== false) {
+    context.beginPath();
+    context.arc(x + 22, y + height / 2, isHighlighted ? 4.5 : 3.5, 0, Math.PI * 2);
+    context.fillStyle =
+      variant === "primary" ? PALETTE.accentGreen : PALETTE.accentCyan;
+    context.fill();
+  }
+
+  // Button label
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = isHighlighted ? "#ffffff" : PALETTE.titleText;
+  context.font =
+    button.font || "600 16px 'Segoe UI', system-ui, sans-serif";
+  context.fillText(button.label, x + width / 2, y + height / 2 + (button.sublabel ? -8 : 0));
+
+  if (button.sublabel) {
+    context.fillStyle = isHighlighted ? PALETTE.accentCyan : PALETTE.mutedText;
+    context.font = "500 12px 'Segoe UI', system-ui, sans-serif";
+    context.fillText(button.sublabel, x + width / 2, y + height / 2 + 12);
+  }
+
+  context.restore();
+}
+
+/**
+ * Draws the Main Menu screen with title, subtitle, and interactive buttons.
+ */
+function drawMainMenuScreen(context, elapsedSeconds) {
+  const { logicalWidth, title, subtitle } = GAME_CONFIG;
+  const centerX = logicalWidth / 2;
+
+  context.save();
+
+  // Central dark fungal menu chamber panel
+  const panelW = 660;
+  const panelH = 414;
+  const panelX = centerX - panelW / 2;
+  const panelY = 98;
+
+  context.fillStyle = PALETTE.panelFill;
+  context.strokeStyle = PALETTE.panelBorder;
   context.lineWidth = 1.5;
-  traceRoundedRect(context, boxX, boxY, boxWidth, boxHeight, 14);
+  traceRoundedRect(context, panelX, panelY, panelW, panelH, 16);
+  context.fill();
+  context.stroke();
+
+  // Top decorative cyan-green header glow bar inside panel
+  const accentLine = context.createLinearGradient(panelX + 90, 0, panelX + panelW - 90, 0);
+  accentLine.addColorStop(0, "rgba(52, 211, 153, 0)");
+  accentLine.addColorStop(0.35, PALETTE.accentGreen);
+  accentLine.addColorStop(0.65, PALETTE.accentCyan);
+  accentLine.addColorStop(1, "rgba(34, 211, 238, 0)");
+
+  context.strokeStyle = accentLine;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(panelX + 90, panelY + 2);
+  context.lineTo(panelX + panelW - 90, panelY + 2);
+  context.stroke();
+
+  // Decorative Clepsydra icon above title
+  drawClepsydraEmblem(context, centerX, panelY + 42, 1.35, elapsedSeconds);
+
+  // Game Title with glowing green/cyan gradient
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const titleGrad = context.createLinearGradient(centerX - 240, 0, centerX + 240, 0);
+  titleGrad.addColorStop(0, "#a7f3d0");
+  titleGrad.addColorStop(0.5, "#ecfdf5");
+  titleGrad.addColorStop(1, "#67e8f9");
+
+  context.fillStyle = titleGrad;
+  context.font = "700 34px 'Segoe UI', system-ui, sans-serif";
+  context.shadowColor = "rgba(34, 211, 238, 0.45)";
+  context.shadowBlur = 18;
+  context.fillText(title, centerX, panelY + 96, panelW - 48);
+  context.shadowBlur = 0;
+
+  // Subtitle
+  context.fillStyle = PALETTE.accentCyan;
+  context.font = "500 15px 'Segoe UI', system-ui, sans-serif";
+  context.fillText(subtitle, centerX, panelY + 132, panelW - 60);
+
+  // Divider line
+  context.strokeStyle = accentLine;
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(centerX - 190, panelY + 158);
+  context.lineTo(centerX + 190, panelY + 158);
+  context.stroke();
+
+  context.restore();
+
+  // Register and render the 3 interactive menu buttons
+  const btnW = 340;
+  const btnH = 54;
+  const btnX = centerX - btnW / 2;
+  const startY = panelY + 184;
+  const gap = 16;
+
+  const menuButtons = [
+    {
+      id: "play",
+      label: "Play Game",
+      x: btnX,
+      y: startY,
+      width: btnW,
+      height: btnH,
+      variant: "primary",
+      onClick: () => setScreen("play"),
+    },
+    {
+      id: "levels",
+      label: "Level Selection",
+      x: btnX,
+      y: startY + (btnH + gap),
+      width: btnW,
+      height: btnH,
+      variant: "secondary",
+      onClick: () => setScreen("levels"),
+    },
+    {
+      id: "instructions",
+      label: "Instructions",
+      x: btnX,
+      y: startY + (btnH + gap) * 2,
+      width: btnW,
+      height: btnH,
+      variant: "secondary",
+      onClick: () => setScreen("instructions"),
+    },
+  ];
+
+  renderButtonGroup(context, menuButtons);
+}
+
+/**
+ * Draws the Play Game standby screen (placeholder until gameplay phase).
+ */
+function drawPlayStandbyScreen(context, elapsedSeconds) {
+  const { logicalWidth } = GAME_CONFIG;
+  const centerX = logicalWidth / 2;
+  const activeLevel = LEVELS.find((lvl) => lvl.id === gameState.selectedLevelId) || LEVELS[0];
+
+  context.save();
+  const panelW = 640;
+  const panelH = 380;
+  const panelX = centerX - panelW / 2;
+  const panelY = 115;
+
+  context.fillStyle = PALETTE.panelFill;
+  context.strokeStyle = "rgba(52, 211, 153, 0.42)";
+  context.lineWidth = 1.5;
+  traceRoundedRect(context, panelX, panelY, panelW, panelH, 16);
+  context.fill();
+  context.stroke();
+
+  drawClepsydraEmblem(context, centerX, panelY + 54, 1.5, elapsedSeconds);
+
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = PALETTE.accentGreen;
+  context.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+  context.fillText("CHAMBER LAUNCH STANDBY", centerX, panelY + 98);
+
+  context.fillStyle = PALETTE.titleText;
+  context.font = "700 28px 'Segoe UI', system-ui, sans-serif";
+  context.fillText(`${activeLevel.code}: ${activeLevel.name}`, centerX, panelY + 136);
+
+  context.fillStyle = PALETTE.accentCyan;
+  context.font = "500 15px 'Segoe UI', system-ui, sans-serif";
+  context.fillText(
+    `Difficulty: ${activeLevel.difficulty}  •  Flow: ${activeLevel.clepsydraFlow}`,
+    centerX,
+    panelY + 172
+  );
+
+  context.fillStyle = PALETTE.bodyText;
+  context.font = "400 15px 'Segoe UI', system-ui, sans-serif";
+  context.fillText(
+    "Spore vessel docking bay ready. Racing gameplay will begin in upcoming phases.",
+    centerX,
+    panelY + 224,
+    panelW - 72
+  );
+
+  context.restore();
+
+  const buttons = [
+    {
+      id: "goto-levels",
+      label: "Change Level",
+      x: centerX - 230,
+      y: panelY + 286,
+      width: 210,
+      height: 48,
+      variant: "secondary",
+      onClick: () => setScreen("levels"),
+    },
+    {
+      id: "back-menu",
+      label: "Back to Menu",
+      x: centerX + 20,
+      y: panelY + 286,
+      width: 210,
+      height: 48,
+      variant: "primary",
+      onClick: () => setScreen("menu"),
+    },
+  ];
+
+  renderButtonGroup(context, buttons);
+}
+
+/**
+ * Draws the Level Selection screen with 3 interactive fungal chamber cards.
+ */
+function drawLevelSelectScreen(context) {
+  const { logicalWidth } = GAME_CONFIG;
+  const centerX = logicalWidth / 2;
+
+  context.save();
+  const panelW = 820;
+  const panelH = 406;
+  const panelX = centerX - panelW / 2;
+  const panelY = 102;
+
+  context.fillStyle = PALETTE.panelFill;
+  context.strokeStyle = PALETTE.chromeBorder;
+  context.lineWidth = 1.5;
+  traceRoundedRect(context, panelX, panelY, panelW, panelH, 16);
   context.fill();
   context.stroke();
 
   context.textAlign = "center";
   context.textBaseline = "middle";
-
-  context.fillStyle = PALETTE.accentMint;
+  context.fillStyle = PALETTE.accentCyan;
   context.font = "600 12px 'Segoe UI', system-ui, sans-serif";
-  context.fillText("CANVAS STRUCTURE INITIALIZED", centerX, boxY + 42);
+  context.fillText("MYCELIAL SECTORS", centerX, panelY + 34);
 
   context.fillStyle = PALETTE.titleText;
-  context.font = "700 34px 'Segoe UI', system-ui, sans-serif";
-  context.shadowColor = "rgba(110, 231, 183, 0.35)";
-  context.shadowBlur = 16;
-  context.fillText(title, centerX, boxY + 96, boxWidth - 64);
-  context.shadowBlur = 0;
+  context.font = "700 28px 'Segoe UI', system-ui, sans-serif";
+  context.fillText("LEVEL SELECTION", centerX, panelY + 68);
+  context.restore();
 
-  context.fillStyle = PALETTE.accentMint;
-  context.font = "500 15px 'Segoe UI', system-ui, sans-serif";
-  context.fillText(subtitle, centerX, boxY + 134, boxWidth - 64);
+  const cardW = 236;
+  const cardH = 194;
+  const gap = 22;
+  const totalW = cardW * 3 + gap * 2;
+  const startX = centerX - totalW / 2;
+  const cardY = panelY + 110;
 
-  context.fillStyle = PALETTE.bodyText;
-  context.font = "400 15px 'Segoe UI', system-ui, sans-serif";
-  context.fillText(welcomeMessage, centerX, boxY + 178, boxWidth - 64);
+  const buttons = LEVELS.map((level, index) => {
+    const x = startX + index * (cardW + gap);
+    const isSelected = gameState.selectedLevelId === level.id;
+    return {
+      id: `level-${level.id}`,
+      label: level.name,
+      sublabel: `${level.code} • ${level.difficulty}`,
+      x,
+      y: cardY,
+      width: cardW,
+      height: cardH,
+      radius: 12,
+      selected: isSelected,
+      showAccentDot: false,
+      font: "700 18px 'Segoe UI', system-ui, sans-serif",
+      onClick: () => {
+        gameState.selectedLevelId = level.id;
+      },
+    };
+  });
 
+  buttons.push({
+    id: "back-menu",
+    label: "Back to Menu",
+    x: centerX - 120,
+    y: panelY + 332,
+    width: 240,
+    height: 46,
+    variant: "primary",
+    onClick: () => setScreen("menu"),
+  });
+
+  renderButtonGroup(context, buttons);
+
+  // Draw extra card details cleanly on top of the level cards
+  context.save();
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  LEVELS.forEach((level, index) => {
+    const x = startX + index * (cardW + gap);
+    const isSelected = gameState.selectedLevelId === level.id;
+
+    context.fillStyle = isSelected ? PALETTE.accentGreen : PALETTE.mutedText;
+    context.font = "600 11px 'Segoe UI', system-ui, sans-serif";
+    context.fillText(
+      isSelected ? "● SELECTED SECTOR" : "CLICK TO SELECT",
+      x + cardW / 2,
+      cardY + 30
+    );
+
+    context.fillStyle = PALETTE.bodyText;
+    context.font = "400 12px 'Segoe UI', system-ui, sans-serif";
+    context.fillText(level.clepsydraFlow, x + cardW / 2, cardY + 154, cardW - 24);
+  });
   context.restore();
 }
 
 /**
- * Renders one full frame of the canvas layout.
- * @param {number} timestamp
+ * Draws the Instructions screen explaining the game premise and controls overview.
+ */
+function drawInstructionsScreen(context) {
+  const { logicalWidth } = GAME_CONFIG;
+  const centerX = logicalWidth / 2;
+
+  context.save();
+  const panelW = 820;
+  const panelH = 406;
+  const panelX = centerX - panelW / 2;
+  const panelY = 102;
+
+  context.fillStyle = PALETTE.panelFill;
+  context.strokeStyle = PALETTE.chromeBorder;
+  context.lineWidth = 1.5;
+  traceRoundedRect(context, panelX, panelY, panelW, panelH, 16);
+  context.fill();
+  context.stroke();
+
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = PALETTE.accentGreen;
+  context.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+  context.fillText("SPORE PILOT BRIEFING", centerX, panelY + 34);
+
+  context.fillStyle = PALETTE.titleText;
+  context.font = "700 28px 'Segoe UI', system-ui, sans-serif";
+  context.fillText("INSTRUCTIONS", centerX, panelY + 68);
+
+  const cardW = 240;
+  const cardH = 186;
+  const gap = 18;
+  const totalW = cardW * 3 + gap * 2;
+  const startX = centerX - totalW / 2;
+  const cardY = panelY + 112;
+
+  INSTRUCTION_CARDS.forEach((card, index) => {
+    const cx = startX + index * (cardW + gap);
+    context.fillStyle = "rgba(8, 22, 20, 0.85)";
+    context.strokeStyle = "rgba(34, 211, 238, 0.25)";
+    context.lineWidth = 1.2;
+    traceRoundedRect(context, cx, cardY, cardW, cardH, 12);
+    context.fill();
+    context.stroke();
+
+    context.fillStyle = card.accent;
+    context.font = "600 11px 'Segoe UI', system-ui, sans-serif";
+    context.fillText(card.badge, cx + cardW / 2, cardY + 34);
+
+    context.fillStyle = PALETTE.titleText;
+    context.font = "700 17px 'Segoe UI', system-ui, sans-serif";
+    context.fillText(card.title, cx + cardW / 2, cardY + 72);
+
+    context.fillStyle = PALETTE.bodyText;
+    context.font = "400 13px 'Segoe UI', system-ui, sans-serif";
+    drawWrappedText(context, card.detail, cx + cardW / 2, cardY + 112, cardW - 28, 19);
+  });
+
+  context.restore();
+
+  renderButtonGroup(context, [
+    {
+      id: "back-menu",
+      label: "Back to Menu",
+      x: centerX - 120,
+      y: panelY + 332,
+      width: 240,
+      height: 46,
+      variant: "primary",
+      onClick: () => setScreen("menu"),
+    },
+  ]);
+}
+
+/**
+ * Helper to draw multi-line centered text inside cards.
+ */
+function drawWrappedText(context, text, centerX, startY, maxWidth, lineHeight) {
+  const words = text.split(" ");
+  let line = "";
+  let y = startY;
+
+  for (let i = 0; i < words.length; i++) {
+    const testLine = line ? `${line} ${words[i]}` : words[i];
+    if (context.measureText(testLine).width > maxWidth && line) {
+      context.fillText(line, centerX, y);
+      line = words[i];
+      y += lineHeight;
+    } else {
+      line = testLine;
+    }
+  }
+  if (line) {
+    context.fillText(line, centerX, y);
+  }
+}
+
+/**
+ * Registers the current screen's buttons and renders them with hover/focus states.
+ */
+function renderButtonGroup(context, buttons) {
+  gameState.buttons = buttons;
+  if (gameState.focusedButtonIndex >= buttons.length) {
+    gameState.focusedButtonIndex = 0;
+  }
+
+  buttons.forEach((btn, index) => {
+    const isHovered = gameState.hoveredButtonId === btn.id;
+    const isPressed = gameState.pressedButtonId === btn.id;
+    const isFocused = gameState.focusedButtonIndex === index;
+    drawInteractiveButton(context, btn, isHovered, isPressed, isFocused);
+  });
+}
+
+/**
+ * Switches between menu screens and resets transient interaction states.
+ */
+function setScreen(nextScreen) {
+  gameState.screen = nextScreen;
+  gameState.hoveredButtonId = null;
+  gameState.pressedButtonId = null;
+  gameState.focusedButtonIndex = 0;
+  if (gameState.canvas) {
+    gameState.canvas.style.cursor = "default";
+  }
+}
+
+/**
+ * Converts a pointer event's viewport coordinates to logical 1000x600 canvas coordinates.
+ */
+function getCanvasPoint(event) {
+  if (!gameState.canvas) return { x: 0, y: 0 };
+  const rect = gameState.canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return { x: 0, y: 0 };
+  return {
+    x: ((event.clientX - rect.left) / rect.width) * GAME_CONFIG.logicalWidth,
+    y: ((event.clientY - rect.top) / rect.height) * GAME_CONFIG.logicalHeight,
+  };
+}
+
+/**
+ * Finds the interactive button located at a logical canvas coordinate.
+ */
+function hitTestButton(point) {
+  return (
+    gameState.buttons.find(
+      (btn) =>
+        point.x >= btn.x &&
+        point.x <= btn.x + btn.width &&
+        point.y >= btn.y &&
+        point.y <= btn.y + btn.height
+    ) || null
+  );
+}
+
+function handlePointerMove(event) {
+  const point = getCanvasPoint(event);
+  const hit = hitTestButton(point);
+
+  gameState.hoveredButtonId = hit ? hit.id : null;
+  if (hit) {
+    gameState.focusedButtonIndex = gameState.buttons.indexOf(hit);
+  }
+  gameState.canvas.style.cursor = hit ? "pointer" : "default";
+}
+
+function handlePointerDown(event) {
+  const point = getCanvasPoint(event);
+  const hit = hitTestButton(point);
+  gameState.pressedButtonId = hit ? hit.id : null;
+}
+
+function handlePointerUp(event) {
+  const point = getCanvasPoint(event);
+  const hit = hitTestButton(point);
+  const wasPressed = gameState.pressedButtonId;
+  gameState.pressedButtonId = null;
+
+  if (hit && hit.id === wasPressed && typeof hit.onClick === "function") {
+    hit.onClick();
+  }
+}
+
+function handlePointerLeave() {
+  gameState.hoveredButtonId = null;
+  gameState.pressedButtonId = null;
+  if (gameState.canvas) {
+    gameState.canvas.style.cursor = "default";
+  }
+}
+
+function handleKeyDown(event) {
+  const count = gameState.buttons.length;
+  if (!count) return;
+
+  if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+    event.preventDefault();
+    gameState.focusedButtonIndex = (gameState.focusedButtonIndex + 1) % count;
+  } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+    event.preventDefault();
+    gameState.focusedButtonIndex = (gameState.focusedButtonIndex - 1 + count) % count;
+  } else if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    const activeBtn = gameState.buttons[gameState.focusedButtonIndex];
+    if (activeBtn && typeof activeBtn.onClick === "function") {
+      activeBtn.onClick();
+    }
+  } else if (event.key === "Escape" && gameState.screen !== "menu") {
+    event.preventDefault();
+    setScreen("menu");
+  }
+}
+
+/**
+ * Renders one full frame of the active menu screen.
  */
 function renderFrame(timestamp) {
   const { ctx } = gameState;
@@ -469,8 +1167,23 @@ function renderFrame(timestamp) {
 
   ctx.clearRect(0, 0, GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
   drawBackground(ctx, gameState.elapsedTime);
-  drawScreenLayout(ctx);
-  drawWelcomePanel(ctx);
+  drawScreenChrome(ctx, gameState.elapsedTime);
+
+  switch (gameState.screen) {
+    case "play":
+      drawPlayStandbyScreen(ctx, gameState.elapsedTime);
+      break;
+    case "levels":
+      drawLevelSelectScreen(ctx);
+      break;
+    case "instructions":
+      drawInstructionsScreen(ctx);
+      break;
+    case "menu":
+    default:
+      drawMainMenuScreen(ctx, gameState.elapsedTime);
+      break;
+  }
 
   if (gameState.isRunning) {
     window.requestAnimationFrame(renderFrame);
@@ -478,7 +1191,7 @@ function renderFrame(timestamp) {
 }
 
 /**
- * Re-applies DPR scaling cleanly when the window resizes or DPR changes.
+ * Re-applies DPR scaling cleanly when the window resizes.
  */
 function handleResize() {
   configureCanvasResolution();
@@ -488,17 +1201,25 @@ function handleResize() {
 }
 
 /**
- * Boots the Phase 02 canvas structure without gameplay mechanics.
+ * Boots the Phase 03 main menu without gameplay mechanics.
  */
 function initGame() {
   if (!initCanvas()) return;
 
+  const { canvas } = gameState;
   gameState.backgroundBuffer = buildBackgroundBuffer();
   gameState.isInitialized = true;
   gameState.isRunning = true;
   gameState.lastTimestamp = performance.now();
 
+  canvas.addEventListener("pointermove", handlePointerMove);
+  canvas.addEventListener("pointerdown", handlePointerDown);
+  canvas.addEventListener("pointerup", handlePointerUp);
+  canvas.addEventListener("pointercancel", handlePointerLeave);
+  canvas.addEventListener("pointerleave", handlePointerLeave);
+  window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("resize", handleResize);
+
   window.requestAnimationFrame(renderFrame);
 }
 
