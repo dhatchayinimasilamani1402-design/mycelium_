@@ -1,10 +1,10 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 09: Clepsydra Vessel Objects
- * Creates multiple transparent, fungal-bound clepsydra water vessels along
- * the racing circuit with animated glowing cyan water filling, undulating
- * surfaces, rising micro-bubbles, and calibration markings.
+ * Hyphae Network Clepsydra — Water-Level Measurement System
+ * Implements dynamic water filling, cyan/blue water-level indicators,
+ * target level markers, matching level detection, and smooth water animations
+ * for all clepsydra vessels along the subterranean fungal circuit.
  */
 
 const GAME_CONFIG = {
@@ -62,7 +62,8 @@ const LEVELS = [
     baseDuration: 60,
     ambientTint: "rgba(52, 211, 153, 0.05)",
     siphonSpeed: 0.22,
-    vesselFillRate: 0.11,
+    vesselFillRate: 0.1,
+    matchTolerance: 0.06,
   },
   {
     id: 2,
@@ -73,7 +74,8 @@ const LEVELS = [
     baseDuration: 75,
     ambientTint: "rgba(34, 211, 238, 0.06)",
     siphonSpeed: 0.28,
-    vesselFillRate: 0.15,
+    vesselFillRate: 0.13,
+    matchTolerance: 0.05,
   },
   {
     id: 3,
@@ -84,7 +86,8 @@ const LEVELS = [
     baseDuration: 90,
     ambientTint: "rgba(56, 189, 248, 0.07)",
     siphonSpeed: 0.36,
-    vesselFillRate: 0.2,
+    vesselFillRate: 0.16,
+    matchTolerance: 0.04,
   },
 ];
 
@@ -160,7 +163,7 @@ const SIPHON_SYSTEMS = [
 ];
 
 /**
- * Clepsydra Vessel Object descriptors positioned along key racing checkpoints.
+ * Clepsydra Vessel Object descriptors with calibrated target levels.
  */
 const VESSEL_LAYOUTS = [
   {
@@ -168,19 +171,23 @@ const VESSEL_LAYOUTS = [
     label: "WEST",
     x: 226,
     y: 268,
-    width: 34,
-    height: 64,
+    width: 38,
+    height: 68,
     initialFill: 0.28,
+    targetLevel: 0.65,
+    rateFactor: 1.0,
     phase: 0.3,
   },
   {
     id: "north-vessel",
     label: "NORTH",
     x: 496,
-    y: 186,
-    width: 36,
-    height: 64,
-    initialFill: 0.52,
+    y: 184,
+    width: 38,
+    height: 68,
+    initialFill: 0.54,
+    targetLevel: 0.72,
+    rateFactor: 0.92,
     phase: 1.4,
   },
   {
@@ -188,19 +195,23 @@ const VESSEL_LAYOUTS = [
     label: "EAST",
     x: 774,
     y: 268,
-    width: 34,
-    height: 64,
-    initialFill: 0.74,
+    width: 38,
+    height: 68,
+    initialFill: 0.76,
+    targetLevel: 0.58,
+    rateFactor: 1.08,
     phase: 2.2,
   },
   {
     id: "gate-vessel",
     label: "GATE",
     x: 498,
-    y: 340,
-    width: 36,
-    height: 64,
+    y: 344,
+    width: 38,
+    height: 68,
     initialFill: 0.4,
+    targetLevel: 0.8,
+    rateFactor: 0.96,
     phase: 0.9,
   },
 ];
@@ -459,30 +470,47 @@ function traceClepsydraVesselPath(context, x, y, width, height) {
 }
 
 /**
- * Instantiates clepsydra vessel objects with animated fill levels, drips, and bubbles.
+ * Instantiates clepsydra vessel objects with measurement state, target levels,
+ * smooth animated fill tracking, drips, ripples, and bubbles.
  */
 function createClepsydraVessels() {
-  return VESSEL_LAYOUTS.map((cfg, idx) => ({
-    id: cfg.id,
-    label: cfg.label,
-    x: cfg.x,
-    y: cfg.y,
-    width: cfg.width,
-    height: cfg.height,
-    fillLevel: cfg.initialFill,
-    minFill: 0.18,
-    maxFill: 0.9,
-    fillDirection: 1,
-    phase: cfg.phase,
-    dripY: cfg.y - cfg.height * 0.5 - 10 + idx * 4,
-    dripProgress: idx * 0.25,
-    bubbles: [
-      { dx: -0.18, progress: 0.15, r: 1.4, speed: 0.34, phase: 0.4 },
-      { dx: 0.04, progress: 0.48, r: 1.8, speed: 0.42, phase: 1.7 },
-      { dx: 0.17, progress: 0.78, r: 1.2, speed: 0.3, phase: 2.9 },
-      { dx: -0.06, progress: 0.92, r: 1.5, speed: 0.38, phase: 3.6 },
-    ],
-  }));
+  const defaultTolerance = LEVELS[0].matchTolerance;
+  return VESSEL_LAYOUTS.map((cfg, idx) => {
+    const isMatched = Math.abs(cfg.initialFill - cfg.targetLevel) <= defaultTolerance;
+    return {
+      id: cfg.id,
+      label: cfg.label,
+      x: cfg.x,
+      y: cfg.y,
+      width: cfg.width,
+      height: cfg.height,
+      fillLevel: cfg.initialFill,
+      displayFillLevel: cfg.initialFill,
+      targetLevel: cfg.targetLevel,
+      tolerance: defaultTolerance,
+      rateFactor: cfg.rateFactor,
+      minFill: 0.16,
+      maxFill: 0.92,
+      fillDirection: 1,
+      isMatched,
+      matchProgress: isMatched ? 1 : 0,
+      matchHoldTimer: 0,
+      matchBurstAlpha: 0,
+      matchBurstRadius: cfg.width * 0.5,
+      surfaceRippleAlpha: 0,
+      surfaceRippleWidth: 2,
+      isHovered: false,
+      phase: cfg.phase,
+      dripY: cfg.y - cfg.height * 0.5 - 10 + idx * 4,
+      dripProgress: idx * 0.25,
+      bubbles: [
+        { dx: -0.18, progress: 0.15, r: 1.4, speed: 0.34, phase: 0.4 },
+        { dx: 0.04, progress: 0.48, r: 1.8, speed: 0.42, phase: 1.7 },
+        { dx: 0.17, progress: 0.78, r: 1.2, speed: 0.3, phase: 2.9 },
+        { dx: -0.06, progress: 0.92, r: 1.5, speed: 0.38, phase: 3.6 },
+      ],
+    };
+  });
 }
 
 function createSiphonState() {
@@ -553,7 +581,7 @@ function createGroveParticles(count) {
  * Central game state environment initialized for Phase 09 and future phases.
  */
 const gameState = {
-  phase: "clepsydra-vessels",
+  phase: "water-level-measurement",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -591,6 +619,7 @@ const gameState = {
       branchSegments: BRANCH_ROUTE_SEGMENTS,
     },
     clepsydraVessels: createClepsydraVessels(),
+    matchedVesselsCount: 0,
     spores: [],
   },
 };
@@ -603,12 +632,14 @@ const domRefs = {
   standbyLevelTitle: null,
   standbyLevelMeta: null,
   hudLevelValue: null,
+  hudMatchValue: null,
   hudScoreValue: null,
   hudTimerValue: null,
   engineStatusBadge: null,
   engineFpsBadge: null,
   footerHint: null,
   lastFpsText: "",
+  lastMatchText: "",
 };
 
 /**
@@ -1216,86 +1247,149 @@ const CanvasRenderer = {
 
   /**
    * Renders all Clepsydra Vessel objects with transparent glass bodies,
-   * animated glowing cyan water filling, rising bubbles, and fungal-vine pedestals.
+   * dynamic cyan/blue water filling, water-level indicators, target level markers,
+   * and matching level detection feedback.
    */
   renderClepsydraVessels(state) {
     const ctx = this.ctx;
     const elapsed = state.loop.totalElapsed;
 
     for (const vessel of state.entities.clepsydraVessels) {
-      const { x, y, width, height, fillLevel, phase, bubbles } = vessel;
+      const {
+        x,
+        y,
+        width,
+        height,
+        displayFillLevel,
+        targetLevel,
+        tolerance,
+        isMatched,
+        matchProgress,
+        matchBurstAlpha,
+        matchBurstRadius,
+        surfaceRippleAlpha,
+        surfaceRippleWidth,
+        isHovered,
+        phase,
+        bubbles,
+      } = vessel;
+
       const topY = y - height * 0.5;
       const bottomY = y + height * 0.5;
-      const waterHeight = (height - 8) * fillLevel;
-      const waterSurfaceY = bottomY - 3 - waterHeight;
+      const usableHeight = height - 8;
+      const waterBottomY = bottomY - 3;
+      const waterHeight = usableHeight * displayFillLevel;
+      const waterSurfaceY = waterBottomY - waterHeight;
+
+      const targetY = waterBottomY - usableHeight * targetLevel;
+      const bandTopY = waterBottomY - usableHeight * Math.min(1, targetLevel + tolerance);
+      const bandBottomY = waterBottomY - usableHeight * Math.max(0, targetLevel - tolerance);
+      const bandHeight = Math.max(4, bandBottomY - bandTopY);
 
       ctx.save();
 
-      // 1. Ground bioluminescent cyan aura beneath vessel pedestal
-      const aura = ctx.createRadialGradient(
-        x,
-        bottomY + 2,
-        2,
-        x,
-        bottomY + 2,
-        width * 1.3
+      // 1. Ground bioluminescent blue/cyan aura beneath vessel pedestal
+      const auraRadius = width * (1.3 + matchProgress * 0.35);
+      const aura = ctx.createRadialGradient(x, bottomY + 2, 2, x, bottomY + 2, auraRadius);
+      aura.addColorStop(
+        0,
+        isMatched
+          ? "rgba(56, 189, 248, 0.44)"
+          : "rgba(34, 211, 238, 0.24)"
       );
-      aura.addColorStop(0, "rgba(34, 211, 238, 0.28)");
+      aura.addColorStop(0.55, "rgba(37, 99, 235, 0.14)");
       aura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.ellipse(x, bottomY + 3, width * 1.15, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, bottomY + 3, auraRadius * 0.9, 12, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 2. Mossy dark-brown fungal pedestal cradle
+      // Expanding cyan-blue resonance shockwave when entering target match
+      if (matchBurstAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = matchBurstAlpha;
+        ctx.strokeStyle = PALETTE.cyanBright;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(
+          x,
+          y,
+          matchBurstRadius,
+          matchBurstRadius * 1.35,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 2. Dark pedestal cradle with cyan/blue glowing rim
       ctx.fillStyle = PALETTE.barkDark;
-      ctx.strokeStyle = PALETTE.glowCyan;
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = isMatched ? PALETTE.cyanBright : PALETTE.waterSky;
+      ctx.lineWidth = isMatched ? 1.8 : 1.3;
       ctx.beginPath();
-      ctx.ellipse(x, bottomY + 2, width * 0.44, 5.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, bottomY + 2, width * 0.46, 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // 3. Transparent glass container body (allows background to show through)
+      // 3. Transparent glass container body
       traceClepsydraVesselPath(ctx, x, y, width, height);
-      ctx.fillStyle = "rgba(7, 26, 36, 0.34)";
+      ctx.fillStyle = isHovered
+        ? "rgba(12, 42, 62, 0.44)"
+        : "rgba(7, 26, 40, 0.34)";
       ctx.fill();
 
-      // 4. Clipped glowing cyan water filling inside the transparent vessel
+      // 4. Clipped interior: target tolerance zone, smooth animated cyan/blue water, ripples, bubbles
       ctx.save();
       traceClepsydraVesselPath(ctx, x, y, width, height);
       ctx.clip();
 
-      // Thin cyan intake trickle entering from neck while filling
-      if (vessel.fillDirection === 1) {
-        const streamAlpha = 0.45 + 0.3 * Math.sin(elapsed * 5 + phase);
-        ctx.strokeStyle = `rgba(103, 232, 249, ${streamAlpha})`;
+      // Target tolerance band highlighted inside the glass
+      ctx.fillStyle = isMatched
+        ? "rgba(103, 232, 249, 0.22)"
+        : "rgba(56, 189, 248, 0.12)";
+      ctx.fillRect(x - width, bandTopY, width * 2, bandHeight);
+
+      // Intake water trickle & falling droplet when dynamically filling
+      if (vessel.fillDirection === 1 && vessel.matchHoldTimer <= 0) {
+        const streamAlpha = 0.45 + 0.28 * Math.sin(elapsed * 5 + phase);
+        ctx.strokeStyle = `rgba(56, 189, 248, ${streamAlpha})`;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(x, topY);
         ctx.lineTo(x, waterSurfaceY + 2);
         ctx.stroke();
 
-        // Falling droplet inside vessel neck
-        const dropY = topY + 6 + vessel.dripProgress * Math.max(8, waterSurfaceY - topY - 6);
+        const dropSpan = Math.max(8, waterSurfaceY - topY - 6);
+        const dropY = topY + 6 + vessel.dripProgress * dropSpan;
         ctx.beginPath();
-        ctx.arc(x, dropY, 2.1, 0, Math.PI * 2);
+        ctx.arc(x, dropY, 2.2, 0, Math.PI * 2);
         ctx.fillStyle = PALETTE.waterMist;
         ctx.fill();
       }
 
-      // Glowing cyan water fill with undulating wave surface
+      // Multi-stop cyan & blue water fill with dual-harmonic wave surface
       const waterGrad = ctx.createLinearGradient(0, waterSurfaceY, 0, bottomY + 4);
-      waterGrad.addColorStop(0, "rgba(103, 232, 249, 0.88)");
-      waterGrad.addColorStop(0.32, "rgba(34, 211, 238, 0.78)");
-      waterGrad.addColorStop(0.75, "rgba(8, 145, 178, 0.75)");
-      waterGrad.addColorStop(1, "rgba(14, 116, 144, 0.85)");
+      if (isMatched) {
+        waterGrad.addColorStop(0, "rgba(165, 243, 252, 0.94)");
+        waterGrad.addColorStop(0.28, "rgba(34, 211, 238, 0.88)");
+        waterGrad.addColorStop(0.68, "rgba(56, 189, 248, 0.84)");
+        waterGrad.addColorStop(1, "rgba(37, 99, 235, 0.9)");
+      } else {
+        waterGrad.addColorStop(0, "rgba(103, 232, 249, 0.86)");
+        waterGrad.addColorStop(0.32, "rgba(34, 211, 238, 0.78)");
+        waterGrad.addColorStop(0.7, "rgba(2, 132, 199, 0.78)");
+        waterGrad.addColorStop(1, "rgba(29, 78, 216, 0.86)");
+      }
 
       ctx.fillStyle = waterGrad;
       ctx.beginPath();
       ctx.moveTo(x - width, waterSurfaceY);
-      for (let wx = -width; wx <= width; wx += 4) {
-        const wave = Math.sin(wx * 0.24 + elapsed * 4.4 + phase) * 1.8;
+      for (let wx = -width; wx <= width; wx += 3) {
+        const wave =
+          Math.sin(wx * 0.22 + elapsed * 4.2 + phase) * 1.6 +
+          Math.cos(wx * 0.14 - elapsed * 2.8 + phase) * 0.8;
         ctx.lineTo(x + wx, waterSurfaceY + wave);
       }
       ctx.lineTo(x + width, bottomY + 8);
@@ -1303,12 +1397,14 @@ const CanvasRenderer = {
       ctx.closePath();
       ctx.fill();
 
-      // Bright luminous cyan meniscus top edge
-      ctx.strokeStyle = "#e0f2fe";
-      ctx.lineWidth = 1.8;
+      // Bright luminous cyan-blue meniscus edge
+      ctx.strokeStyle = isMatched ? "#ffffff" : PALETTE.waterMist;
+      ctx.lineWidth = 1.9;
       ctx.beginPath();
-      for (let wx = -width * 0.6; wx <= width * 0.6; wx += 4) {
-        const wave = Math.sin(wx * 0.24 + elapsed * 4.4 + phase) * 1.8;
+      for (let wx = -width * 0.6; wx <= width * 0.6; wx += 3) {
+        const wave =
+          Math.sin(wx * 0.22 + elapsed * 4.2 + phase) * 1.6 +
+          Math.cos(wx * 0.14 - elapsed * 2.8 + phase) * 0.8;
         if (wx === -width * 0.6) {
           ctx.moveTo(x + wx, waterSurfaceY + wave);
         } else {
@@ -1317,7 +1413,19 @@ const CanvasRenderer = {
       }
       ctx.stroke();
 
-      // Rising micro-bubbles inside the glowing cyan water
+      // Surface impact ripple when droplet lands or user surges water
+      if (surfaceRippleAlpha > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = surfaceRippleAlpha;
+        ctx.strokeStyle = PALETTE.cyanBright;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(x, waterSurfaceY + 1, surfaceRippleWidth, 2.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Rising micro-bubbles inside the cyan/blue water
       for (const b of bubbles) {
         const bubbleSpan = Math.max(8, waterHeight - 4);
         const by = bottomY - 4 - b.progress * bubbleSpan;
@@ -1325,12 +1433,23 @@ const CanvasRenderer = {
           const bx = x + b.dx * width + Math.sin(elapsed * 3.2 + b.phase) * 1.5;
           ctx.beginPath();
           ctx.arc(bx, by, b.r, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(224, 242, 254, 0.8)";
+          ctx.fillStyle = "rgba(224, 242, 254, 0.84)";
           ctx.fill();
         }
       }
 
-      // Left-side glass specular reflection streak inside the container
+      // Target level horizontal marker line inside glass
+      ctx.save();
+      ctx.setLineDash(isMatched ? [] : [4, 3]);
+      ctx.strokeStyle = isMatched ? "#ffffff" : PALETTE.cyanBright;
+      ctx.lineWidth = isMatched ? 1.8 : 1.3;
+      ctx.beginPath();
+      ctx.moveTo(x - width * 0.52, targetY);
+      ctx.lineTo(x + width * 0.52, targetY);
+      ctx.stroke();
+      ctx.restore();
+
+      // Glass specular reflection streaks
       ctx.strokeStyle = "rgba(224, 242, 254, 0.28)";
       ctx.lineWidth = 2;
       ctx.lineCap = "round";
@@ -1346,10 +1465,14 @@ const CanvasRenderer = {
 
       ctx.restore();
 
-      // 5. Outer glowing cyan glass outline + pinched waist fungal vine collar
+      // 5. Outer glowing cyan/blue vessel outline & collars
       traceClepsydraVesselPath(ctx, x, y, width, height);
-      ctx.strokeStyle = "rgba(103, 232, 249, 0.85)";
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = isMatched
+        ? PALETTE.cyanBright
+        : isHovered
+          ? PALETTE.waterMist
+          : "rgba(56, 189, 248, 0.85)";
+      ctx.lineWidth = isMatched ? 2.2 : 1.6;
       ctx.stroke();
 
       // Top rim ellipse
@@ -1357,28 +1480,112 @@ const CanvasRenderer = {
       ctx.ellipse(x, topY, width * 0.3, 3.2, 0, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(34, 211, 238, 0.25)";
       ctx.fill();
-      ctx.strokeStyle = PALETTE.cyanBright;
+      ctx.strokeStyle = isMatched ? "#e0f2fe" : PALETTE.cyanBright;
       ctx.lineWidth = 1.4;
       ctx.stroke();
 
-      // Waist fungal/bronze ring collar for racing-instrument polish
+      // Pinched waist collar
       ctx.beginPath();
       ctx.ellipse(x, y - height * 0.04, width * 0.24, 3, 0, 0, Math.PI * 2);
-      ctx.fillStyle = PALETTE.barkMid;
+      ctx.fillStyle = "#10283d";
       ctx.fill();
-      ctx.strokeStyle = PALETTE.glowGreen;
+      ctx.strokeStyle = isMatched ? PALETTE.cyanBright : PALETTE.waterSky;
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // Subtle calibration tick marks along right glass wall
-      ctx.strokeStyle = "rgba(165, 243, 252, 0.52)";
+      // 6. Left-side Water-Level Indicator Gauge (vertical bar + ticks + live pointer + % readout)
+      const gaugeX = x - width * 0.5 - 10;
+      const gaugeTop = waterBottomY - usableHeight;
+      const gaugeBottom = waterBottomY;
+
+      // Gauge track background
+      ctx.fillStyle = "rgba(6, 22, 36, 0.86)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
       ctx.lineWidth = 1;
-      for (let tick = 1; tick <= 3; tick++) {
-        const ty = bottomY - (height * 0.22 * tick);
+      ctx.beginPath();
+      ctx.rect(gaugeX - 2.5, gaugeTop, 5, usableHeight);
+      ctx.fill();
+      ctx.stroke();
+
+      // Live cyan-to-blue fill bar inside gauge
+      const gaugeGrad = ctx.createLinearGradient(0, waterSurfaceY, 0, gaugeBottom);
+      gaugeGrad.addColorStop(0, PALETTE.cyanBright);
+      gaugeGrad.addColorStop(1, PALETTE.waterBlue);
+      ctx.fillStyle = gaugeGrad;
+      ctx.fillRect(gaugeX - 1.5, waterSurfaceY, 3, Math.max(2, gaugeBottom - waterSurfaceY));
+
+      // Graduated quarter ticks along gauge
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.6)";
+      ctx.lineWidth = 1;
+      for (const frac of [0.25, 0.5, 0.75, 1.0]) {
+        const ty = gaugeBottom - usableHeight * frac;
         ctx.beginPath();
-        ctx.moveTo(x + width * 0.14, ty);
-        ctx.lineTo(x + width * 0.28, ty);
+        ctx.moveTo(gaugeX - 5, ty);
+        ctx.lineTo(gaugeX - 2.5, ty);
         ctx.stroke();
+      }
+
+      // Sliding live water-level pointer triangle
+      ctx.fillStyle = isMatched ? "#ffffff" : PALETTE.cyanBright;
+      ctx.beginPath();
+      ctx.moveTo(gaugeX + 3.5, waterSurfaceY);
+      ctx.lineTo(gaugeX + 8.5, waterSurfaceY - 3.5);
+      ctx.lineTo(gaugeX + 8.5, waterSurfaceY + 3.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Live water-level percentage pill beside the gauge
+      const pctText = `${Math.round(displayFillLevel * 100)}%`;
+      ctx.font = "700 10px 'Cascadia Mono', 'Consolas', monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(5, 18, 30, 0.88)";
+      ctx.fillRect(gaugeX - 36, waterSurfaceY - 7, 29, 14);
+      ctx.strokeStyle = isMatched ? PALETTE.cyanBright : "rgba(56, 189, 248, 0.65)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(gaugeX - 36, waterSurfaceY - 7, 29, 14);
+      ctx.fillStyle = isMatched ? "#e0f2fe" : PALETTE.cyanBright;
+      ctx.fillText(pctText, gaugeX - 9, waterSurfaceY + 0.5);
+
+      // 7. Right-side Target Level Marker brackets & TGT readout
+      const rightEdgeX = x + width * 0.5 + 3;
+      ctx.fillStyle = isMatched ? "#ffffff" : PALETTE.waterSky;
+      ctx.beginPath();
+      ctx.moveTo(rightEdgeX, targetY);
+      ctx.lineTo(rightEdgeX + 6, targetY - 4);
+      ctx.lineTo(rightEdgeX + 6, targetY + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Target marker tag
+      const targetPctText = `T:${Math.round(targetLevel * 100)}%`;
+      ctx.textAlign = "left";
+      ctx.font = "700 9.5px 'Cascadia Mono', 'Consolas', monospace";
+      ctx.fillStyle = "rgba(5, 18, 30, 0.88)";
+      ctx.fillRect(rightEdgeX + 8, targetY - 7, 36, 14);
+      ctx.strokeStyle = isMatched ? "#e0f2fe" : "rgba(34, 211, 238, 0.65)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rightEdgeX + 8, targetY - 7, 36, 14);
+      ctx.fillStyle = isMatched ? "#ffffff" : PALETTE.waterMist;
+      ctx.fillText(targetPctText, rightEdgeX + 10.5, targetY + 0.5);
+
+      // 8. Matching Level Detection badge above the vessel
+      if (matchProgress > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = matchProgress;
+        const badgeY = topY - 14;
+        ctx.fillStyle = "rgba(8, 47, 73, 0.92)";
+        ctx.strokeStyle = PALETTE.cyanBright;
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(x - 24, badgeY - 7, 48, 14);
+        ctx.strokeRect(x - 24, badgeY - 7, 48, 14);
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "700 9.5px 'Cascadia Mono', 'Consolas', monospace";
+        ctx.fillStyle = "#e0f2fe";
+        ctx.fillText("MATCH", x, badgeY + 0.5);
+        ctx.restore();
       }
 
       ctx.restore();
@@ -1659,6 +1866,14 @@ const GameEngine = {
     gameState.timer.remaining = level.baseDuration;
     gameState.timer.elapsed = 0;
     gameState.timer.isTicking = false;
+
+    for (const vessel of gameState.entities.clepsydraVessels) {
+      vessel.tolerance = level.matchTolerance;
+      vessel.isMatched = Math.abs(vessel.fillLevel - vessel.targetLevel) <= vessel.tolerance;
+      vessel.matchProgress = vessel.isMatched ? 1 : 0;
+      vessel.matchHoldTimer = 0;
+    }
+
     this.syncUiState();
   },
 
@@ -1673,6 +1888,10 @@ const GameEngine = {
   setState(nextState, moveFocus = true) {
     if (!domRefs.screens[nextState]) return;
     gameState.currentState = nextState;
+
+    if (nextState !== GAME_STATES.PLAY) {
+      handleCanvasPointerLeave();
+    }
 
     if (domRefs.overlay) {
       domRefs.overlay.dataset.activeScreen = nextState;
@@ -1689,7 +1908,9 @@ const GameEngine = {
       domRefs.footerHint.textContent =
         nextState === GAME_STATES.MENU
           ? "HOVER OR USE TAB / ↑ ↓ + ENTER"
-          : "CLICK BACK OR PRESS ESC FOR MAIN MENU";
+          : nextState === GAME_STATES.PLAY
+            ? "CLICK ANY VESSEL TO SURGE WATER • ESC FOR MENU"
+            : "CLICK BACK OR PRESS ESC FOR MAIN MENU";
     }
 
     this.syncUiState();
@@ -1721,6 +1942,18 @@ const GameEngine = {
     }
     if (domRefs.hudLevelValue) {
       domRefs.hudLevelValue.textContent = `${String(activeLevel.id).padStart(2, "0")} • ${activeLevel.name}`;
+    }
+    if (domRefs.hudMatchValue) {
+      const totalVessels = gameState.entities.clepsydraVessels.length;
+      const matchText = `${gameState.entities.matchedVesselsCount} / ${totalVessels}`;
+      if (matchText !== domRefs.lastMatchText) {
+        domRefs.hudMatchValue.textContent = matchText;
+        domRefs.hudMatchValue.classList.toggle(
+          "telemetry-value--matched",
+          gameState.entities.matchedVesselsCount === totalVessels
+        );
+        domRefs.lastMatchText = matchText;
+      }
     }
     if (domRefs.hudScoreValue) {
       domRefs.hudScoreValue.textContent = formattedScore;
@@ -1803,31 +2036,118 @@ const GameEngine = {
   },
 
   /**
-   * Animates water filling, cycle reset, drip stream, and micro-bubbles in clepsydra vessels.
+   * Returns whether a vessel's current water level falls within its target marker band.
+   */
+  isVesselLevelMatched(vessel) {
+    return Math.abs(vessel.fillLevel - vessel.targetLevel) <= vessel.tolerance;
+  },
+
+  /**
+   * Injects a smooth cyan-blue water surge into a clicked vessel and triggers a ripple.
+   */
+  surgeVesselWater(vessel, amount = 0.14) {
+    if (!vessel) return;
+    vessel.matchHoldTimer = 0;
+    vessel.fillDirection = 1;
+    vessel.fillLevel += amount;
+    if (vessel.fillLevel > vessel.maxFill) {
+      vessel.fillLevel = vessel.minFill + (vessel.fillLevel - vessel.maxFill);
+    }
+    vessel.surfaceRippleAlpha = 0.95;
+    vessel.surfaceRippleWidth = 4;
+  },
+
+  /**
+   * Animates dynamic water filling, smooth surface interpolation,
+   * target level matching detection, ripples, and micro-bubbles in clepsydra vessels.
    */
   updateClepsydraVessels(deltaTime) {
     const level = this.getCurrentLevel();
-    const fillRate = level.vesselFillRate || 0.12;
+    const baseFillRate = level.vesselFillRate || 0.1;
+    let matchedCount = 0;
 
     for (const vessel of gameState.entities.clepsydraVessels) {
-      if (vessel.fillDirection === 1) {
-        vessel.fillLevel += fillRate * deltaTime;
+      vessel.tolerance = level.matchTolerance;
+      const rate = baseFillRate * (vessel.rateFactor || 1);
+
+      // Dynamic water filling & smooth cycle (brief resonant hold when target is matched)
+      if (vessel.matchHoldTimer > 0) {
+        vessel.matchHoldTimer = Math.max(0, vessel.matchHoldTimer - deltaTime);
+      } else if (vessel.fillDirection === 1) {
+        vessel.fillLevel += rate * deltaTime;
         if (vessel.fillLevel >= vessel.maxFill) {
           vessel.fillLevel = vessel.maxFill;
           vessel.fillDirection = -1;
         }
       } else {
-        vessel.fillLevel -= fillRate * 1.65 * deltaTime;
+        vessel.fillLevel -= rate * 1.45 * deltaTime;
         if (vessel.fillLevel <= vessel.minFill) {
           vessel.fillLevel = vessel.minFill;
           vessel.fillDirection = 1;
         }
       }
 
-      vessel.dripProgress = (vessel.dripProgress + deltaTime * 1.3) % 1;
+      // Smooth exponential interpolation for liquid animation
+      const smoothFactor = 1 - Math.exp(-10 * deltaTime);
+      vessel.displayFillLevel += (vessel.fillLevel - vessel.displayFillLevel) * smoothFactor;
+
+      // Matching level detection & transition resonance
+      const wasMatched = vessel.isMatched;
+      const nowMatched = this.isVesselLevelMatched(vessel);
+      vessel.isMatched = nowMatched;
+
+      if (nowMatched) {
+        matchedCount += 1;
+      }
+
+      if (!wasMatched && nowMatched) {
+        vessel.matchHoldTimer = 1.35;
+        vessel.matchBurstAlpha = 0.95;
+        vessel.matchBurstRadius = vessel.width * 0.52;
+        vessel.surfaceRippleAlpha = 0.95;
+        vessel.surfaceRippleWidth = 4;
+      }
+
+      // Smoothly animate match highlight & resonance shockwave
+      const targetProgress = nowMatched ? 1 : 0;
+      vessel.matchProgress += (targetProgress - vessel.matchProgress) * (1 - Math.exp(-8 * deltaTime));
+
+      if (vessel.matchBurstAlpha > 0) {
+        vessel.matchBurstRadius += deltaTime * 34;
+        vessel.matchBurstAlpha = Math.max(0, vessel.matchBurstAlpha - deltaTime * 1.35);
+      }
+
+      if (vessel.surfaceRippleAlpha > 0) {
+        vessel.surfaceRippleWidth = Math.min(vessel.width * 0.44, vessel.surfaceRippleWidth + deltaTime * 28);
+        vessel.surfaceRippleAlpha = Math.max(0, vessel.surfaceRippleAlpha - deltaTime * 1.4);
+      }
+
+      // Falling intake droplet triggers subtle surface ripple on impact
+      if (vessel.fillDirection === 1 && vessel.matchHoldTimer <= 0) {
+        const prevDrip = vessel.dripProgress;
+        vessel.dripProgress = (vessel.dripProgress + deltaTime * 1.3) % 1;
+        if (vessel.dripProgress < prevDrip) {
+          vessel.surfaceRippleAlpha = Math.max(vessel.surfaceRippleAlpha, 0.72);
+          vessel.surfaceRippleWidth = 3;
+        }
+      }
 
       for (const b of vessel.bubbles) {
         b.progress = (b.progress + b.speed * deltaTime) % 1;
+      }
+    }
+
+    if (matchedCount !== gameState.entities.matchedVesselsCount) {
+      gameState.entities.matchedVesselsCount = matchedCount;
+      if (domRefs.hudMatchValue) {
+        const totalVessels = gameState.entities.clepsydraVessels.length;
+        const matchText = `${matchedCount} / ${totalVessels}`;
+        domRefs.hudMatchValue.textContent = matchText;
+        domRefs.hudMatchValue.classList.toggle(
+          "telemetry-value--matched",
+          matchedCount === totalVessels
+        );
+        domRefs.lastMatchText = matchText;
       }
     }
   },
@@ -1933,6 +2253,7 @@ function initUiRefs() {
   domRefs.standbyLevelTitle = document.getElementById("standbyLevelTitle");
   domRefs.standbyLevelMeta = document.getElementById("standbyLevelMeta");
   domRefs.hudLevelValue = document.getElementById("hudLevelValue");
+  domRefs.hudMatchValue = document.getElementById("hudMatchValue");
   domRefs.hudScoreValue = document.getElementById("hudScoreValue");
   domRefs.hudTimerValue = document.getElementById("hudTimerValue");
   domRefs.engineStatusBadge = document.getElementById("engineStatusBadge");
@@ -1960,9 +2281,72 @@ function bindUiEvents() {
     });
   }
 
+  if (CanvasRenderer.canvas) {
+    CanvasRenderer.canvas.addEventListener("pointermove", handleCanvasPointerMove);
+    CanvasRenderer.canvas.addEventListener("pointerdown", handleCanvasPointerDown);
+    CanvasRenderer.canvas.addEventListener("pointerleave", handleCanvasPointerLeave);
+  }
+
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("resize", handleResize);
   document.addEventListener("visibilitychange", handleVisibilityChange);
+}
+
+function getLogicalCanvasPoint(event) {
+  const canvas = CanvasRenderer.canvas;
+  if (!canvas) return null;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  return {
+    x: ((event.clientX - rect.left) / rect.width) * GAME_CONFIG.logicalWidth,
+    y: ((event.clientY - rect.top) / rect.height) * GAME_CONFIG.logicalHeight,
+  };
+}
+
+function findVesselAtPoint(point) {
+  if (!point) return null;
+  return (
+    gameState.entities.clepsydraVessels.find(
+      (v) =>
+        point.x >= v.x - v.width * 0.8 &&
+        point.x <= v.x + v.width * 0.8 &&
+        point.y >= v.y - v.height * 0.65 &&
+        point.y <= v.y + v.height * 0.65
+    ) || null
+  );
+}
+
+function handleCanvasPointerMove(event) {
+  if (gameState.currentState !== GAME_STATES.PLAY) {
+    handleCanvasPointerLeave();
+    return;
+  }
+  const point = getLogicalCanvasPoint(event);
+  const hovered = findVesselAtPoint(point);
+  for (const vessel of gameState.entities.clepsydraVessels) {
+    vessel.isHovered = vessel === hovered;
+  }
+  if (CanvasRenderer.canvas) {
+    CanvasRenderer.canvas.style.cursor = hovered ? "pointer" : "default";
+  }
+}
+
+function handleCanvasPointerDown(event) {
+  if (gameState.currentState !== GAME_STATES.PLAY) return;
+  const point = getLogicalCanvasPoint(event);
+  const clicked = findVesselAtPoint(point);
+  if (clicked) {
+    GameEngine.surgeVesselWater(clicked, 0.14);
+  }
+}
+
+function handleCanvasPointerLeave() {
+  for (const vessel of gameState.entities.clepsydraVessels) {
+    vessel.isHovered = false;
+  }
+  if (CanvasRenderer.canvas) {
+    CanvasRenderer.canvas.style.cursor = "default";
+  }
 }
 
 function handleKeyDown(event) {

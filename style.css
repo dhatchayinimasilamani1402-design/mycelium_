@@ -102,6 +102,12 @@ body {
   grid-template-rows: auto 1fr auto;
   gap: 1.1cqw;
   padding: 1.2cqw 2cqw 1cqw;
+  pointer-events: none;
+}
+
+.hud-bar,
+.chamber-panel {
+  pointer-events: auto;
 }
 
 /* Persistent Top & Bottom Fungal HUD Bars */
@@ -278,12 +284,24 @@ body {
 }
 
 .telemetry-strip--compact {
+  display: grid;
+  grid-template-columns: 1.4fr 0.85fr 0.85fr 0.85fr;
   margin: 0;
-  gap: 0.75cqw;
+  gap: 0.65cqw;
 }
 
 .telemetry-strip--compact .telemetry-chip {
-  padding: 0.55cqw 0.7cqw;
+  padding: 0.55cqw 0.65cqw;
+}
+
+.telemetry-value--cyan {
+  color: var(--cyan-soft);
+  text-shadow: 0 0 10px rgba(34, 211, 238, 0.42);
+}
+
+.telemetry-value--matched {
+  color: #e0f2fe;
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
 }
 
 .dock-actions {
