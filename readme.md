@@ -1,15 +1,15 @@
 # Hyphae Network Clepsydra
 
-**Phase 01 — Initial Project Setup**
+**Phase 02 — HTML5 Canvas Structure**
 
 A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal network.
 
 ## Project Structure
 
-- `index.html` — Entry page hosting the `1000×600` HTML5 `<canvas>` element.
-- `style.css` — Dark subterranean layout styling and responsive canvas framing.
-- `main.js` — Canvas context initialization, baseline game state variables, underground fungal background rendering, and title/welcome screen.
-- `readme.md` — Project overview and setup notes.
+- `index.html` — Semantic page layout hosting the responsive `.canvas-frame` and `1000×600` `<canvas id="gameCanvas">` element.
+- `style.css` — Dark subterranean styling and aspect-ratio-locked responsive container scaling across viewports.
+- `main.js` — DPR-aware canvas initialization (`initCanvas`, `configureCanvasResolution`), offscreen underground fungal background buffer (`buildBackgroundBuffer`), structured game screen layout (`drawScreenLayout`), and welcome overlay (`drawWelcomePanel`).
+- `readme.md` — Project overview, structure, and phase status.
 
 ## Running Locally
 
@@ -21,8 +21,8 @@ npx serve .
 
 ## Current Status
 
-- [x] `1000×600` HTML5 canvas initialized
-- [x] Dark underground fungal-themed background rendered
-- [x] Game title and welcome message displayed
-- [x] Core game configuration and state variables initialized
+- [x] Responsive `1000×600` HTML5 canvas container with locked 5:3 aspect ratio
+- [x] DPR-aware canvas initialization and resize handling
+- [x] Layered dark underground fungal background with soil strata, hyphae veins, and ambient spores
+- [x] Structured game screen layout (header bar, cavern playfield frame, welcome panel, footer status strip)
 - [ ] Gameplay mechanics (upcoming phases)

@@ -1,9 +1,11 @@
 :root {
-  --bg-void: #050807;
-  --bg-soil: #0d1411;
-  --glow-spore: rgba(110, 231, 183, 0.18);
-  --border-hyphae: #1f3b31;
-  --text-muted: #94b3a6;
+  --bg-abyss: #040706;
+  --bg-soil: #0c1411;
+  --glow-spore: rgba(110, 231, 183, 0.16);
+  --glow-amber: rgba(251, 191, 36, 0.08);
+  --border-hyphae: #1d382e;
+  --border-inner: rgba(110, 231, 183, 0.12);
+  --text-muted: #8fb0a2;
 }
 
 *,
@@ -18,7 +20,8 @@ html,
 body {
   width: 100%;
   height: 100%;
-  background: radial-gradient(circle at 50% 45%, var(--bg-soil) 0%, var(--bg-void) 75%);
+  background:
+    radial-gradient(circle at 50% 42%, var(--bg-soil) 0%, var(--bg-abyss) 78%);
   color: var(--text-muted);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   overflow: hidden;
@@ -33,18 +36,42 @@ body {
   padding: 16px;
 }
 
+/* Maintains an exact 1000:600 (5:3) aspect ratio across all viewport sizes */
+.canvas-frame {
+  position: relative;
+  width: min(
+    1000px,
+    calc(100vw - 32px),
+    calc((100vh - 32px) * (1000 / 600))
+  );
+  width: min(
+    1000px,
+    calc(100vw - 32px),
+    calc((100dvh - 32px) * (1000 / 600))
+  );
+  aspect-ratio: 1000 / 600;
+  border-radius: 12px;
+  border: 2px solid var(--border-hyphae);
+  background-color: #060b09;
+  box-shadow:
+    0 0 42px var(--glow-spore),
+    0 0 80px var(--glow-amber),
+    0 24px 64px rgba(0, 0, 0, 0.88);
+  overflow: hidden;
+}
+
+.canvas-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border-inner);
+  pointer-events: none;
+}
+
 #gameCanvas {
   display: block;
-  width: 1000px;
-  height: 600px;
-  max-width: 100%;
-  max-height: 100%;
-  aspect-ratio: 1000 / 600;
-  background-color: #080d0b;
-  border: 2px solid var(--border-hyphae);
-  border-radius: 10px;
-  box-shadow:
-    0 0 40px var(--glow-spore),
-    0 20px 60px rgba(0, 0, 0, 0.85),
-    inset 0 0 60px rgba(0, 0, 0, 0.7);
+  width: 100%;
+  height: 100%;
+  background-color: #060b09;
 }

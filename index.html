@@ -7,15 +7,17 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main class="stage">
-      <canvas
-        id="gameCanvas"
-        width="1000"
-        height="600"
-        aria-label="Hyphae Network Clepsydra game canvas"
-      >
-        Your browser does not support the HTML5 canvas element.
-      </canvas>
+    <main class="stage" aria-label="Game viewport">
+      <section class="canvas-frame" aria-label="Hyphae Network Clepsydra frame">
+        <canvas
+          id="gameCanvas"
+          width="1000"
+          height="600"
+          aria-label="Hyphae Network Clepsydra game canvas"
+        >
+          Your browser does not support the HTML5 canvas element.
+        </canvas>
+      </section>
     </main>
 
     <script src="main.js" defer></script>
