@@ -13,10 +13,253 @@
           id="gameCanvas"
           width="1000"
           height="600"
-          aria-label="Hyphae Network Clepsydra game canvas"
+          aria-label="Hyphae Network Clepsydra animated fungal background"
         >
           Your browser does not support the HTML5 canvas element.
         </canvas>
+
+        <div class="ui-overlay" data-active-screen="menu">
+          <header class="hud-bar hud-top">
+            <span class="hud-pill hud-left">MYCELIAL CIRCUIT • 1000×600</span>
+            <span class="clepsydra-crest" aria-hidden="true">
+              <span class="clepsydra-glass"></span>
+            </span>
+            <span class="hud-pill hud-right" id="activeSectorBadge">
+              SECTOR 01: SPORE HOLLOW
+            </span>
+          </header>
+
+          <div class="arena-shell">
+            <span class="corner-node node-tl" aria-hidden="true"></span>
+            <span class="corner-node node-tr" aria-hidden="true"></span>
+            <span class="corner-node node-bl" aria-hidden="true"></span>
+            <span class="corner-node node-br" aria-hidden="true"></span>
+
+            <!-- Screen 1: Main Menu -->
+            <section
+              id="screen-menu"
+              class="game-screen is-active"
+              aria-labelledby="game-title"
+            >
+              <div class="chamber-panel menu-panel">
+                <div class="panel-accent-line" aria-hidden="true"></div>
+                <div class="emblem-badge" aria-hidden="true">
+                  <span class="emblem-ring"></span>
+                  <span class="emblem-core"></span>
+                </div>
+                <h1 id="game-title" class="game-title">
+                  HYPHAE NETWORK CLEPSYDRA
+                </h1>
+                <p class="game-subtitle">
+                  Subterranean Mycelial Time-Trial Racing
+                </p>
+                <div class="panel-divider" aria-hidden="true"></div>
+
+                <nav class="menu-actions" aria-label="Main menu">
+                  <button
+                    type="button"
+                    class="fungal-btn fungal-btn--primary"
+                    data-action="goto"
+                    data-target="play"
+                  >
+                    <span class="btn-spore" aria-hidden="true"></span>
+                    <span class="btn-text">Play Game</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="fungal-btn"
+                    data-action="goto"
+                    data-target="levels"
+                  >
+                    <span class="btn-spore" aria-hidden="true"></span>
+                    <span class="btn-text">Level Selection</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="fungal-btn"
+                    data-action="goto"
+                    data-target="instructions"
+                  >
+                    <span class="btn-spore" aria-hidden="true"></span>
+                    <span class="btn-text">Instructions</span>
+                  </button>
+                </nav>
+              </div>
+            </section>
+
+            <!-- Screen 2: Play Standby -->
+            <section
+              id="screen-play"
+              class="game-screen"
+              aria-labelledby="play-heading"
+              hidden
+            >
+              <div class="chamber-panel standby-panel">
+                <div class="panel-accent-line" aria-hidden="true"></div>
+                <p class="eyebrow">CHAMBER LAUNCH STANDBY</p>
+                <h2 id="play-heading" class="screen-title">
+                  <span id="standbyLevelTitle">SECTOR 01: Spore Hollow</span>
+                </h2>
+                <p class="screen-meta" id="standbyLevelMeta">
+                  Difficulty: Initiate • Flow: Calm Flow
+                </p>
+                <p class="screen-description">
+                  Spore vessel docking bay ready. Racing gameplay mechanics will
+                  be connected in upcoming phases.
+                </p>
+                <div class="button-row">
+                  <button
+                    type="button"
+                    class="fungal-btn fungal-btn--compact"
+                    data-action="goto"
+                    data-target="levels"
+                  >
+                    <span class="btn-spore" aria-hidden="true"></span>
+                    <span class="btn-text">Change Level</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="fungal-btn fungal-btn--primary fungal-btn--compact"
+                    data-action="goto"
+                    data-target="menu"
+                  >
+                    <span class="btn-spore" aria-hidden="true"></span>
+                    <span class="btn-text">Back to Menu</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- Screen 3: Level Selection -->
+            <section
+              id="screen-levels"
+              class="game-screen"
+              aria-labelledby="levels-heading"
+              hidden
+            >
+              <div class="chamber-panel wide-panel">
+                <div class="panel-accent-line" aria-hidden="true"></div>
+                <p class="eyebrow eyebrow--cyan">MYCELIAL SECTORS</p>
+                <h2 id="levels-heading" class="screen-title">LEVEL SELECTION</h2>
+
+                <div class="card-grid" role="group" aria-label="Available sectors">
+                  <button
+                    type="button"
+                    class="sector-card is-selected"
+                    data-level-id="1"
+                    aria-pressed="true"
+                  >
+                    <span class="sector-status">● SELECTED SECTOR</span>
+                    <span class="sector-name">Spore Hollow</span>
+                    <span class="sector-meta">SECTOR 01 • Initiate</span>
+                    <span class="sector-flow">Calm Flow</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="sector-card"
+                    data-level-id="2"
+                    aria-pressed="false"
+                  >
+                    <span class="sector-status">CLICK TO SELECT</span>
+                    <span class="sector-name">Cyan Veil Cavern</span>
+                    <span class="sector-meta">SECTOR 02 • Adept</span>
+                    <span class="sector-flow">Steady Tide</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="sector-card"
+                    data-level-id="3"
+                    aria-pressed="false"
+                  >
+                    <span class="sector-status">CLICK TO SELECT</span>
+                    <span class="sector-name">Abyssal Clepsydra</span>
+                    <span class="sector-meta">SECTOR 03 • Master</span>
+                    <span class="sector-flow">Rapid Surge</span>
+                  </button>
+                </div>
+
+                <div class="button-row">
+                  <button
+                    type="button"
+                    class="fungal-btn fungal-btn--primary fungal-btn--compact"
+                    data-action="goto"
+                    data-target="menu"
+                  >
+                    <span class="btn-spore" aria-hidden="true"></span>
+                    <span class="btn-text">Back to Menu</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- Screen 4: Instructions -->
+            <section
+              id="screen-instructions"
+              class="game-screen"
+              aria-labelledby="instructions-heading"
+              hidden
+            >
+              <div class="chamber-panel wide-panel">
+                <div class="panel-accent-line" aria-hidden="true"></div>
+                <p class="eyebrow">SPORE PILOT BRIEFING</p>
+                <h2 id="instructions-heading" class="screen-title">
+                  INSTRUCTIONS
+                </h2>
+
+                <div class="card-grid card-grid--info">
+                  <article class="info-card">
+                    <p class="info-badge">01 • NETWORK NAVIGATION</p>
+                    <h3 class="info-title">Ride the Hyphae</h3>
+                    <p class="info-detail">
+                      Steer your spore vessel along illuminated underground fungal
+                      filaments.
+                    </p>
+                  </article>
+
+                  <article class="info-card info-card--cyan">
+                    <p class="info-badge">02 • CLEPSYDRA CLOCK</p>
+                    <h3 class="info-title">Beat the Drip Timer</h3>
+                    <p class="info-detail">
+                      The subterranean water-clock drains continuously—reach
+                      checkpoints in time.
+                    </p>
+                  </article>
+
+                  <article class="info-card">
+                    <p class="info-badge">03 • SPORE RESONANCE</p>
+                    <h3 class="info-title">Chain Glowing Nodes</h3>
+                    <p class="info-detail">
+                      Collect emerald and cyan spores to charge momentum across
+                      deep caverns.
+                    </p>
+                  </article>
+                </div>
+
+                <div class="button-row">
+                  <button
+                    type="button"
+                    class="fungal-btn fungal-btn--primary fungal-btn--compact"
+                    data-action="goto"
+                    data-target="menu"
+                  >
+                    <span class="btn-spore" aria-hidden="true"></span>
+                    <span class="btn-text">Back to Menu</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <footer class="hud-bar hud-bottom">
+            <span class="hud-muted">PHASE 04 • FUNGAL THEME</span>
+            <span class="hud-hint" id="footerHint">
+              HOVER OR USE TAB / ↑ ↓ + ENTER
+            </span>
+            <span class="hud-muted">GAMEPLAY: PENDING NEXT PHASE</span>
+          </footer>
+        </div>
       </section>
     </main>
 
