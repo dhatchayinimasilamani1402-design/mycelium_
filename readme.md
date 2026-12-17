@@ -1,14 +1,14 @@
 # Hyphae Network Clepsydra
 
-**Phase 05 — JavaScript Game Engine Initialization**
+**Phase 06 — Underground Fungal Grove Environment**
 
-A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal network.
+A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal grove.
 
 ## Project Structure
 
 - `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, engine telemetry (`CURRENT LEVEL`, `PLAYER SCORE`, `CLEPSYDRA TIMER`), and screen views.
-- `style.css` — Dark subterranean fungal theme with glowing emerald-green and cyan borders, smooth button hover animations, and responsive `1000:600` layout scaling.
-- `main.js` — Core `GameEngine` and `CanvasRenderer` architecture managing the game state environment, level tracking, score, clepsydra timer state, and `requestAnimationFrame()` loop.
+- `style.css` — Dark green, brown, and cyan subterranean fungal theme with glowing borders, smooth button hover animations, and responsive `1000:600` layout scaling.
+- `main.js` — Core `GameEngine` and `CanvasRenderer` rendering the 2D underground fungal grove (glowing mushrooms, fungal trees, organic roots, underground pathways, hyphae bio-pulses, and drifting glowing particles) inside a `requestAnimationFrame()` loop.
 - `readme.md` — Project overview, structure, and phase status.
 
 ## Running Locally
@@ -22,7 +22,8 @@ npx serve .
 ## Current Status
 
 - [x] Responsive `1000×600` HTML5 canvas with DPR scaling & `CanvasRenderer` pipeline
-- [x] Dark underground fungal theme & consistent UI across all screens
-- [x] Core `GameEngine` initialized (`gameState`, `GAME_STATES`, `currentLevel`, `score`, `timer`)
-- [x] `requestAnimationFrame()` loop with clamped delta-time & FPS tracking
+- [x] Underground fungal grove 2D background (dark green, brown, cyan palette)
+- [x] Glowing mushrooms, fungal trees, organic roots, underground pathways, and drifting particles
+- [x] Core `GameEngine` initialized (`gameState`, `currentLevel`, `score`, `timer`, `requestAnimationFrame()`)
 - [ ] Gameplay mechanics (upcoming phases)
+

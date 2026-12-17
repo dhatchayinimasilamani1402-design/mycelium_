@@ -1,10 +1,10 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 05: JavaScript Game Engine Initialization
- * Implements the core game state environment, current level tracking,
- * player score & clepsydra timer state, requestAnimationFrame() game loop,
- * and layered CanvasRenderer system without gameplay mechanics yet.
+ * Hyphae Network Clepsydra — Phase 06: Underground Fungal Grove Environment
+ * Renders a layered 2D dark green, brown, and cyan subterranean fungal grove
+ * (glowing mushrooms, fungal trees, organic roots, underground pathways,
+ * and drifting glowing particles) driven by the Phase 05 GameEngine.
  */
 
 const GAME_CONFIG = {
@@ -22,19 +22,28 @@ const GAME_STATES = Object.freeze({
 });
 
 const PALETTE = {
-  soilTop: "#020605",
-  soilMid: "#071412",
-  soilDeep: "#030707",
-  greenGlow: "rgba(52, 211, 153, 0.15)",
-  cyanGlow: "rgba(34, 211, 238, 0.13)",
-  strataLine: "rgba(103, 232, 249, 0.04)",
-  hyphaeGreen: "rgba(74, 222, 128, 0.22)",
-  hyphaeCyan: "rgba(34, 211, 238, 0.19)",
-  sporeGreen: "#4ade80",
-  sporeCyan: "#22d3ee",
-  accentGreen: "#4ade80",
-  accentCyan: "#22d3ee",
-  accentMint: "#6ee7b7",
+  // Dark brown & earth tones
+  cavernTop: "#0a0705",
+  cavernMid: "#091812",
+  cavernDeep: "#0e0a07",
+  earthDark: "#160f0a",
+  earthMid: "#241810",
+  earthLight: "#3b271a",
+  barkDark: "#21150e",
+  barkMid: "#342216",
+  barkHighlight: "#4f3422",
+  // Dark green tones
+  mossDeep: "#071711",
+  mossMid: "#0f2e21",
+  mossBright: "#184c37",
+  canopyDark: "#0b241a",
+  canopyMid: "#123b2b",
+  // Luminous green & cyan accents
+  glowGreen: "#34d399",
+  particleGreen: "#4ade80",
+  glowCyan: "#22d3ee",
+  cyanBright: "#67e8f9",
+  cyanDeep: "#0e7490",
 };
 
 const LEVELS = [
@@ -45,7 +54,7 @@ const LEVELS = [
     difficulty: "Initiate",
     clepsydraFlow: "Calm Flow",
     baseDuration: 60,
-    ambientTint: "rgba(74, 222, 128, 0.07)",
+    ambientTint: "rgba(52, 211, 153, 0.06)",
   },
   {
     id: 2,
@@ -54,7 +63,7 @@ const LEVELS = [
     difficulty: "Adept",
     clepsydraFlow: "Steady Tide",
     baseDuration: 75,
-    ambientTint: "rgba(34, 211, 238, 0.08)",
+    ambientTint: "rgba(34, 211, 238, 0.07)",
   },
   {
     id: 3,
@@ -63,50 +72,137 @@ const LEVELS = [
     difficulty: "Master",
     clepsydraFlow: "Rapid Surge",
     baseDuration: 90,
-    ambientTint: "rgba(110, 231, 183, 0.08)",
+    ambientTint: "rgba(20, 184, 166, 0.07)",
   },
 ];
 
 /**
- * Subterranean hyphae branch curves rendered along the cavern margins.
+ * Underground hyphae pathway guide curves for animated bio-pulses.
  */
-const BACKGROUND_HYPHAE = [
-  { startX: 0, startY: 125, cp1X: 155, cp1Y: 82, cp2X: 250, cp2Y: 215, endX: 415, endY: 158, width: 2.3, tone: "green" },
-  { startX: 168, startY: 118, cp1X: 222, cp1Y: 60, cp2X: 298, cp2Y: 42, endX: 382, endY: 16, width: 1.4, tone: "cyan" },
-  { startX: 0, startY: 478, cp1X: 145, cp1Y: 432, cp2X: 265, cp2Y: 534, endX: 438, endY: 492, width: 2.1, tone: "cyan" },
-  { startX: 205, startY: 470, cp1X: 258, cp1Y: 536, cp2X: 320, cp2Y: 572, endX: 396, endY: 598, width: 1.3, tone: "green" },
-  { startX: 1000, startY: 116, cp1X: 830, cp1Y: 176, cp2X: 736, cp2Y: 80, endX: 588, endY: 144, width: 2.3, tone: "cyan" },
-  { startX: 820, startY: 138, cp1X: 772, cp1Y: 72, cp2X: 710, cp2Y: 42, endX: 650, endY: 4, width: 1.4, tone: "green" },
-  { startX: 1000, startY: 486, cp1X: 840, cp1Y: 430, cp2X: 728, cp2Y: 538, endX: 572, endY: 476, width: 2.1, tone: "green" },
-  { startX: 784, startY: 482, cp1X: 736, cp1Y: 542, cp2X: 676, cp2Y: 574, endX: 616, endY: 598, width: 1.3, tone: "cyan" },
+const PATHWAY_VEINS = [
+  { startX: 115, startY: 598, cp1X: 245, cp1Y: 510, cp2X: 430, cp2Y: 470, endX: 665, endY: 368, tone: "cyan" },
+  { startX: 220, startY: 598, cp1X: 335, cp1Y: 535, cp2X: 485, cp2Y: 488, endX: 710, endY: 376, tone: "green" },
+  { startX: 355, startY: 495, cp1X: 290, cp1Y: 448, cp2X: 240, cp2Y: 416, endX: 185, endY: 382, tone: "cyan" },
+  { startX: 0, startY: 165, cp1X: 120, cp1Y: 140, cp2X: 215, cp2Y: 195, endX: 325, endY: 145, tone: "green" },
+  { startX: 1000, startY: 155, cp1X: 880, cp1Y: 125, cp2X: 790, cp2Y: 190, endX: 680, endY: 140, tone: "cyan" },
 ];
 
 /**
- * Decorative glowing mushroom silhouettes along the subterranean cavern floor.
+ * Hero fungal trees framing the underground grove.
  */
-const FUNGAL_CAPS = [
-  { x: 76, y: 532, stemH: 34, capW: 36, capH: 18, color: PALETTE.accentGreen },
-  { x: 114, y: 534, stemH: 22, capW: 24, capH: 12, color: PALETTE.accentCyan },
-  { x: 892, y: 532, stemH: 32, capW: 34, capH: 17, color: PALETTE.accentCyan },
-  { x: 928, y: 534, stemH: 20, capW: 22, capH: 11, color: PALETTE.accentGreen },
+const FUNGAL_TREES = [
+  {
+    x: 118,
+    baseY: 518,
+    height: 285,
+    trunkWidth: 34,
+    lean: -14,
+    capW: 215,
+    capH: 76,
+    accent: PALETTE.glowCyan,
+    secondary: PALETTE.glowGreen,
+  },
+  {
+    x: 242,
+    baseY: 462,
+    height: 190,
+    trunkWidth: 20,
+    lean: 12,
+    capW: 132,
+    capH: 50,
+    accent: PALETTE.glowGreen,
+    secondary: PALETTE.glowCyan,
+  },
+  {
+    x: 878,
+    baseY: 522,
+    height: 295,
+    trunkWidth: 36,
+    lean: 16,
+    capW: 224,
+    capH: 80,
+    accent: PALETTE.glowGreen,
+    secondary: PALETTE.glowCyan,
+  },
+  {
+    x: 758,
+    baseY: 454,
+    height: 185,
+    trunkWidth: 19,
+    lean: -10,
+    capW: 126,
+    capH: 48,
+    accent: PALETTE.glowCyan,
+    secondary: PALETTE.glowGreen,
+  },
 ];
 
 /**
- * Ambient bioluminescent spores drifting in the dark cavern.
+ * Clusters of glowing mushrooms nestled along roots, banks, and pathways.
  */
-const AMBIENT_SPORES = [
-  { x: 86, y: 110, radius: 2.2, phase: 0.2, speed: 0.7, drift: 7, color: PALETTE.sporeGreen },
-  { x: 196, y: 202, radius: 1.8, phase: 1.3, speed: 0.9, drift: 5, color: PALETTE.sporeCyan },
-  { x: 132, y: 334, radius: 2.6, phase: 2.1, speed: 0.6, drift: 8, color: PALETTE.sporeGreen },
-  { x: 90, y: 468, radius: 1.9, phase: 3.0, speed: 0.8, drift: 6, color: PALETTE.sporeCyan },
-  { x: 254, y: 492, radius: 2.1, phase: 0.9, speed: 0.7, drift: 6, color: PALETTE.sporeGreen },
-  { x: 468, y: 92, radius: 1.8, phase: 2.6, speed: 0.9, drift: 5, color: PALETTE.sporeCyan },
-  { x: 678, y: 100, radius: 2.3, phase: 1.8, speed: 0.65, drift: 7, color: PALETTE.sporeGreen },
-  { x: 874, y: 178, radius: 2.5, phase: 0.5, speed: 0.75, drift: 8, color: PALETTE.sporeCyan },
-  { x: 912, y: 326, radius: 2.0, phase: 2.9, speed: 0.85, drift: 6, color: PALETTE.sporeGreen },
-  { x: 836, y: 462, radius: 2.2, phase: 1.1, speed: 0.7, drift: 7, color: PALETTE.sporeCyan },
-  { x: 742, y: 498, radius: 1.7, phase: 3.4, speed: 0.9, drift: 5, color: PALETTE.sporeGreen },
-  { x: 540, y: 504, radius: 2.0, phase: 2.2, speed: 0.75, drift: 6, color: PALETTE.sporeCyan },
+const MUSHROOM_CLUSTERS = [
+  {
+    x: 68,
+    y: 548,
+    items: [
+      { dx: 0, dy: 0, h: 46, w: 36, bend: -6, color: PALETTE.glowCyan },
+      { dx: 24, dy: 6, h: 32, w: 26, bend: 5, color: PALETTE.glowGreen },
+      { dx: -20, dy: 8, h: 24, w: 20, bend: -4, color: PALETTE.cyanBright },
+    ],
+  },
+  {
+    x: 194,
+    y: 514,
+    items: [
+      { dx: 0, dy: 0, h: 38, w: 30, bend: 4, color: PALETTE.glowGreen },
+      { dx: -18, dy: 5, h: 26, w: 22, bend: -5, color: PALETTE.glowCyan },
+    ],
+  },
+  {
+    x: 344,
+    y: 562,
+    items: [
+      { dx: 0, dy: 0, h: 34, w: 28, bend: -4, color: PALETTE.glowCyan },
+      { dx: 22, dy: 4, h: 24, w: 20, bend: 4, color: PALETTE.glowGreen },
+    ],
+  },
+  {
+    x: 656,
+    y: 556,
+    items: [
+      { dx: 0, dy: 0, h: 36, w: 30, bend: 5, color: PALETTE.glowGreen },
+      { dx: -22, dy: 6, h: 26, w: 22, bend: -4, color: PALETTE.glowCyan },
+    ],
+  },
+  {
+    x: 814,
+    y: 512,
+    items: [
+      { dx: 0, dy: 0, h: 42, w: 34, bend: -5, color: PALETTE.glowCyan },
+      { dx: 24, dy: 6, h: 28, w: 22, bend: 6, color: PALETTE.glowGreen },
+    ],
+  },
+  {
+    x: 934,
+    y: 548,
+    items: [
+      { dx: 0, dy: 0, h: 48, w: 38, bend: 6, color: PALETTE.glowGreen },
+      { dx: -24, dy: 8, h: 30, w: 24, bend: -5, color: PALETTE.glowCyan },
+      { dx: 22, dy: 10, h: 22, w: 18, bend: 4, color: PALETTE.cyanBright },
+    ],
+  },
+];
+
+/**
+ * Dynamic glow anchors synced with fungal trees and mushroom clusters.
+ */
+const GLOW_ANCHORS = [
+  { x: 104, y: 248, radius: 135, color: "rgba(34, 211, 238, 0.13)", phase: 0.3 },
+  { x: 252, y: 285, radius: 92, color: "rgba(74, 222, 128, 0.11)", phase: 1.4 },
+  { x: 890, y: 244, radius: 140, color: "rgba(74, 222, 128, 0.13)", phase: 2.1 },
+  { x: 748, y: 282, radius: 90, color: "rgba(34, 211, 238, 0.11)", phase: 0.9 },
+  { x: 74, y: 528, radius: 74, color: "rgba(34, 211, 238, 0.14)", phase: 2.8 },
+  { x: 930, y: 528, radius: 74, color: "rgba(74, 222, 128, 0.14)", phase: 1.8 },
 ];
 
 /**
@@ -134,10 +230,34 @@ function getCubicBezierPoint(curve, t) {
 }
 
 /**
- * Central game state environment initialized for Phase 05 and future phases.
+ * Creates a deterministic pre-allocated pool of drifting glowing spore particles.
+ */
+function createGroveParticles(count) {
+  const particles = [];
+  for (let i = 0; i < count; i++) {
+    const seed = (i * 137.5) % 360;
+    const isCyan = i % 2 === 0;
+    particles.push({
+      baseX: ((i * 97 + 43) % 960) + 20,
+      x: ((i * 97 + 43) % 960) + 20,
+      y: ((i * 61 + 29) % 580) + 10,
+      radius: 1.2 + (i % 4) * 0.55,
+      vy: 8 + (i % 5) * 3.4,
+      swayAmp: 6 + (i % 4) * 3,
+      swaySpeed: 0.55 + (i % 3) * 0.25,
+      phase: (seed * Math.PI) / 180,
+      color: isCyan ? PALETTE.cyanBright : PALETTE.particleGreen,
+      haloColor: isCyan ? "rgba(34, 211, 238, 0.16)" : "rgba(74, 222, 128, 0.16)",
+    });
+  }
+  return particles;
+}
+
+/**
+ * Central game state environment initialized for Phase 06 and future phases.
  */
 const gameState = {
-  phase: "game-engine",
+  phase: "fungal-grove",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -149,10 +269,10 @@ const gameState = {
     isTicking: false,
   },
   environment: {
-    biome: "subterranean-mycelium",
+    biome: "underground-fungal-grove",
     bioluminescence: 1.0,
     pulsePhase: 0,
-    sporeDensity: AMBIENT_SPORES.length,
+    particles: createGroveParticles(42),
   },
   loop: {
     isInitialized: false,
@@ -190,7 +310,7 @@ const domRefs = {
 };
 
 /**
- * Canvas Rendering System — manages DPR scaling, offscreen caching, and layered drawing.
+ * Canvas Rendering System — renders the dark green, brown, and cyan underground fungal grove.
  */
 const CanvasRenderer = {
   canvas: null,
@@ -199,7 +319,7 @@ const CanvasRenderer = {
   backgroundBuffer: null,
 
   /**
-   * Initializes the 1000x600 canvas context and builds static background layers.
+   * Initializes the 1000x600 canvas context and builds static grove layers.
    * @returns {boolean}
    */
   init() {
@@ -237,7 +357,432 @@ const CanvasRenderer = {
   },
 
   /**
-   * Pre-renders static underground fungal strata, hyphae veins, and silhouettes.
+   * Draws the subterranean cavern gradient, earthy strata, and misty depth bands.
+   */
+  drawCavernBackdrop(bctx, width, height) {
+    const skyGrad = bctx.createLinearGradient(0, 0, 0, height);
+    skyGrad.addColorStop(0, PALETTE.cavernTop);
+    skyGrad.addColorStop(0.38, PALETTE.cavernMid);
+    skyGrad.addColorStop(0.76, "#0b1a13");
+    skyGrad.addColorStop(1, PALETTE.cavernDeep);
+    bctx.fillStyle = skyGrad;
+    bctx.fillRect(0, 0, width, height);
+
+    // Distant cyan-green mist pocket in the center grove
+    const groveMist = bctx.createRadialGradient(
+      width * 0.52,
+      height * 0.45,
+      30,
+      width * 0.52,
+      height * 0.45,
+      410
+    );
+    groveMist.addColorStop(0, "rgba(34, 211, 238, 0.11)");
+    groveMist.addColorStop(0.45, "rgba(16, 185, 129, 0.08)");
+    groveMist.addColorStop(1, "rgba(0, 0, 0, 0)");
+    bctx.fillStyle = groveMist;
+    bctx.fillRect(0, 0, width, height);
+
+    // Cavern ceiling rock & soil silhouette arch
+    bctx.save();
+    bctx.fillStyle = PALETTE.earthDark;
+    bctx.beginPath();
+    bctx.moveTo(0, 0);
+    bctx.lineTo(width, 0);
+    bctx.lineTo(width, 96);
+    bctx.bezierCurveTo(820, 48, 660, 74, 500, 42);
+    bctx.bezierCurveTo(330, 78, 170, 50, 0, 102);
+    bctx.closePath();
+    bctx.fill();
+
+    // Soft mossy green earth contour lines
+    bctx.strokeStyle = "rgba(52, 211, 153, 0.05)";
+    bctx.lineWidth = 1.2;
+    for (let y = 135; y < 370; y += 64) {
+      bctx.beginPath();
+      bctx.moveTo(0, y);
+      bctx.bezierCurveTo(width * 0.3, y - 14, width * 0.7, y + 12, width, y - 6);
+      bctx.stroke();
+    }
+    bctx.restore();
+  },
+
+  /**
+   * Draws distant background fungal tree silhouettes and mossy cavern mounds.
+   */
+  drawDistantGrove(bctx, width, height) {
+    bctx.save();
+
+    // Distant subterranean fungal pillars/trees
+    const distantTrees = [
+      { x: 325, topY: 222, w: 94, stemW: 12 },
+      { x: 458, topY: 248, w: 72, stemW: 10 },
+      { x: 565, topY: 236, w: 84, stemW: 11 },
+      { x: 678, topY: 214, w: 98, stemW: 13 },
+    ];
+
+    for (const dt of distantTrees) {
+      bctx.fillStyle = "rgba(22, 16, 11, 0.78)";
+      bctx.fillRect(dt.x - dt.stemW / 2, dt.topY + 12, dt.stemW, 210);
+
+      bctx.fillStyle = "rgba(11, 36, 26, 0.85)";
+      bctx.beginPath();
+      bctx.ellipse(dt.x, dt.topY + 14, dt.w / 2, 22, 0, Math.PI, 0);
+      bctx.closePath();
+      bctx.fill();
+
+      bctx.strokeStyle = "rgba(34, 211, 238, 0.16)";
+      bctx.lineWidth = 1.2;
+      bctx.beginPath();
+      bctx.ellipse(dt.x, dt.topY + 16, dt.w * 0.44, 6, 0, 0, Math.PI);
+      bctx.stroke();
+    }
+
+    // Layered earthen/mossy cavern floor hills
+    bctx.fillStyle = PALETTE.mossDeep;
+    bctx.beginPath();
+    bctx.moveTo(0, 405);
+    bctx.quadraticCurveTo(220, 355, 470, 385);
+    bctx.quadraticCurveTo(730, 352, width, 396);
+    bctx.lineTo(width, height);
+    bctx.lineTo(0, height);
+    bctx.closePath();
+    bctx.fill();
+
+    // Foreground brown-earth soil banks on left and right
+    const bankGrad = bctx.createLinearGradient(0, 415, 0, height);
+    bankGrad.addColorStop(0, PALETTE.earthMid);
+    bankGrad.addColorStop(1, PALETTE.earthDark);
+    bctx.fillStyle = bankGrad;
+    bctx.beginPath();
+    bctx.moveTo(0, 438);
+    bctx.bezierCurveTo(180, 412, 300, 468, 465, 495);
+    bctx.bezierCurveTo(640, 520, 810, 432, width, 442);
+    bctx.lineTo(width, height);
+    bctx.lineTo(0, height);
+    bctx.closePath();
+    bctx.fill();
+
+    // Mossy green rim along the top of the soil banks
+    bctx.strokeStyle = PALETTE.mossBright;
+    bctx.lineWidth = 4;
+    bctx.beginPath();
+    bctx.moveTo(0, 438);
+    bctx.bezierCurveTo(180, 412, 300, 468, 465, 495);
+    bctx.bezierCurveTo(640, 520, 810, 432, width, 442);
+    bctx.stroke();
+
+    bctx.restore();
+  },
+
+  /**
+   * Draws winding brown earthen underground pathways bordered with moss and glowing veins.
+   */
+  drawUndergroundPathways(bctx) {
+    bctx.save();
+
+    // Main winding subterranean pathway receding into the misty grove
+    const pathGrad = bctx.createLinearGradient(120, 600, 690, 370);
+    pathGrad.addColorStop(0, "#2f1f14");
+    pathGrad.addColorStop(0.55, "#23170f");
+    pathGrad.addColorStop(1, "#122921");
+
+    bctx.fillStyle = pathGrad;
+    bctx.beginPath();
+    bctx.moveTo(85, 600);
+    bctx.bezierCurveTo(220, 515, 420, 470, 655, 368);
+    bctx.lineTo(712, 375);
+    bctx.bezierCurveTo(495, 492, 345, 540, 245, 600);
+    bctx.closePath();
+    bctx.fill();
+
+    // Branching left subterranean trail
+    bctx.fillStyle = "rgba(33, 21, 14, 0.92)";
+    bctx.beginPath();
+    bctx.moveTo(318, 502);
+    bctx.bezierCurveTo(275, 456, 232, 418, 178, 382);
+    bctx.lineTo(205, 378);
+    bctx.bezierCurveTo(265, 416, 315, 452, 376, 488);
+    bctx.closePath();
+    bctx.fill();
+
+    // Subtle earthen stepping stones / root ridges across main pathway
+    bctx.strokeStyle = "rgba(79, 52, 34, 0.55)";
+    bctx.lineWidth = 2;
+    const ridges = [
+      [182, 576, 250, 560],
+      [258, 540, 326, 526],
+      [345, 504, 410, 492],
+      [432, 468, 488, 460],
+      [518, 434, 566, 428],
+    ];
+    for (const [x1, y1, x2, y2] of ridges) {
+      bctx.beginPath();
+      bctx.moveTo(x1, y1);
+      bctx.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 + 5, x2, y2);
+      bctx.stroke();
+    }
+
+    // Glowing cyan and emerald mycelial edge veins along the pathways
+    bctx.lineCap = "round";
+    for (const vein of PATHWAY_VEINS.slice(0, 3)) {
+      bctx.beginPath();
+      bctx.moveTo(vein.startX, vein.startY);
+      bctx.bezierCurveTo(
+        vein.cp1X,
+        vein.cp1Y,
+        vein.cp2X,
+        vein.cp2Y,
+        vein.endX,
+        vein.endY
+      );
+      bctx.strokeStyle =
+        vein.tone === "cyan"
+          ? "rgba(34, 211, 238, 0.34)"
+          : "rgba(52, 211, 153, 0.32)";
+      bctx.lineWidth = 2;
+      bctx.stroke();
+    }
+
+    bctx.restore();
+  },
+
+  /**
+   * Draws hanging ceiling roots and ground-hugging brown organic root networks.
+   */
+  drawOrganicRoots(bctx) {
+    bctx.save();
+    bctx.lineCap = "round";
+
+    const ceilingRoots = [
+      { sx: 64, sy: 0, c1x: 82, c1y: 64, c2x: 45, c2y: 112, ex: 72, ey: 176, w: 9 },
+      { sx: 175, sy: 0, c1x: 162, c1y: 52, c2x: 205, c2y: 95, ex: 186, ey: 148, w: 6 },
+      { sx: 310, sy: 0, c1x: 295, c1y: 44, c2x: 332, c2y: 86, ex: 314, ey: 122, w: 4.5 },
+      { sx: 685, sy: 0, c1x: 702, c1y: 48, c2x: 664, c2y: 92, ex: 686, ey: 128, w: 5 },
+      { sx: 826, sy: 0, c1x: 842, c1y: 56, c2x: 794, c2y: 108, ex: 816, ey: 162, w: 7 },
+      { sx: 938, sy: 0, c1x: 918, c1y: 68, c2x: 958, c2y: 126, ex: 926, ey: 186, w: 10 },
+    ];
+
+    for (const root of ceilingRoots) {
+      // Dark brown root body
+      bctx.beginPath();
+      bctx.moveTo(root.sx, root.sy);
+      bctx.bezierCurveTo(root.c1x, root.c1y, root.c2x, root.c2y, root.ex, root.ey);
+      bctx.strokeStyle = PALETTE.barkDark;
+      bctx.lineWidth = root.w;
+      bctx.stroke();
+
+      // Mossy highlight edge
+      bctx.beginPath();
+      bctx.moveTo(root.sx + 1.5, root.sy);
+      bctx.bezierCurveTo(
+        root.c1x + 1.5,
+        root.c1y,
+        root.c2x + 1.5,
+        root.c2y,
+        root.ex,
+        root.ey
+      );
+      bctx.strokeStyle = "rgba(79, 52, 34, 0.72)";
+      bctx.lineWidth = Math.max(1.5, root.w * 0.35);
+      bctx.stroke();
+    }
+
+    // Winding ground roots gripping the cavern banks
+    const groundRoots = [
+      { sx: 0, sy: 482, c1x: 64, c1y: 492, c2x: 112, c2y: 532, ex: 184, ey: 558, w: 8 },
+      { sx: 145, sy: 505, c1x: 192, c1y: 518, c2x: 235, c2y: 544, ex: 278, ey: 576, w: 5 },
+      { sx: 1000, sy: 486, c1x: 932, c1y: 498, c2x: 880, c2y: 534, ex: 808, ey: 562, w: 8 },
+      { sx: 855, sy: 506, c1x: 804, c1y: 524, c2x: 760, c2y: 548, ex: 718, ey: 578, w: 5 },
+    ];
+
+    for (const root of groundRoots) {
+      bctx.beginPath();
+      bctx.moveTo(root.sx, root.sy);
+      bctx.bezierCurveTo(root.c1x, root.c1y, root.c2x, root.c2y, root.ex, root.ey);
+      bctx.strokeStyle = PALETTE.barkMid;
+      bctx.lineWidth = root.w;
+      bctx.stroke();
+
+      // Thin mossy green & cyan hyphae wrapping the root
+      bctx.beginPath();
+      bctx.moveTo(root.sx, root.sy - 2);
+      bctx.bezierCurveTo(root.c1x, root.c1y - 2, root.c2x, root.c2y - 2, root.ex, root.ey);
+      bctx.strokeStyle = "rgba(24, 76, 55, 0.85)";
+      bctx.lineWidth = 2;
+      bctx.stroke();
+    }
+
+    // Fine ceiling hyphae veins
+    for (const vein of PATHWAY_VEINS.slice(3)) {
+      bctx.beginPath();
+      bctx.moveTo(vein.startX, vein.startY);
+      bctx.bezierCurveTo(
+        vein.cp1X,
+        vein.cp1Y,
+        vein.cp2X,
+        vein.cp2Y,
+        vein.endX,
+        vein.endY
+      );
+      bctx.strokeStyle =
+        vein.tone === "cyan"
+          ? "rgba(34, 211, 238, 0.24)"
+          : "rgba(52, 211, 153, 0.24)";
+      bctx.lineWidth = 1.6;
+      bctx.stroke();
+    }
+
+    bctx.restore();
+  },
+
+  /**
+   * Draws a gnarled brown fungal tree with mossy shading and a glowing green/cyan canopy.
+   */
+  drawFungalTree(bctx, tree) {
+    const { x, baseY, height, trunkWidth, lean, capW, capH, accent, secondary } = tree;
+    const topX = x + lean;
+    const topY = baseY - height;
+
+    bctx.save();
+
+    // Flaring roots at tree base
+    bctx.fillStyle = PALETTE.barkDark;
+    bctx.beginPath();
+    bctx.moveTo(x - trunkWidth * 1.25, baseY + 12);
+    bctx.quadraticCurveTo(x - trunkWidth * 0.55, baseY - 26, topX - trunkWidth * 0.34, topY + 10);
+    bctx.lineTo(topX + trunkWidth * 0.34, topY + 10);
+    bctx.quadraticCurveTo(x + trunkWidth * 0.55, baseY - 26, x + trunkWidth * 1.25, baseY + 12);
+    bctx.closePath();
+    bctx.fill();
+
+    // Warm brown bark highlight streak
+    bctx.strokeStyle = PALETTE.barkHighlight;
+    bctx.lineWidth = Math.max(2, trunkWidth * 0.16);
+    bctx.beginPath();
+    bctx.moveTo(x - trunkWidth * 0.18, baseY);
+    bctx.quadraticCurveTo(x + lean * 0.35, baseY - height * 0.5, topX - trunkWidth * 0.1, topY + 18);
+    bctx.stroke();
+
+    // Mossy green bark patch
+    bctx.strokeStyle = PALETTE.mossBright;
+    bctx.lineWidth = Math.max(2, trunkWidth * 0.12);
+    bctx.beginPath();
+    bctx.moveTo(x + trunkWidth * 0.22, baseY - 12);
+    bctx.quadraticCurveTo(x + trunkWidth * 0.18, baseY - height * 0.4, topX + trunkWidth * 0.12, topY + 34);
+    bctx.stroke();
+
+    // Canopy underside gill dome
+    bctx.fillStyle = "#081c17";
+    bctx.beginPath();
+    bctx.ellipse(topX, topY + 8, capW * 0.48, capH * 0.34, 0, 0, Math.PI * 2);
+    bctx.fill();
+
+    // Glowing gill ribs beneath cap
+    bctx.strokeStyle = accent;
+    bctx.globalAlpha = 0.48;
+    bctx.lineWidth = 1.2;
+    for (let i = -4; i <= 4; i++) {
+      bctx.beginPath();
+      bctx.moveTo(topX, topY + 6);
+      bctx.lineTo(topX + (i / 4) * (capW * 0.44), topY + 12 + Math.abs(i) * 0.6);
+      bctx.stroke();
+    }
+    bctx.globalAlpha = 1;
+
+    // Main dark-green & brown mottled fungal cap
+    const capGrad = bctx.createLinearGradient(topX, topY - capH, topX, topY + 12);
+    capGrad.addColorStop(0, PALETTE.canopyMid);
+    capGrad.addColorStop(0.65, PALETTE.canopyDark);
+    capGrad.addColorStop(1, "#1e160f");
+
+    bctx.fillStyle = capGrad;
+    bctx.beginPath();
+    bctx.ellipse(topX, topY + 6, capW * 0.5, capH * 0.62, 0, Math.PI, 0);
+    bctx.quadraticCurveTo(topX, topY + 20, topX - capW * 0.5, topY + 6);
+    bctx.closePath();
+    bctx.fill();
+
+    // Glowing rim highlight along cap edge
+    bctx.strokeStyle = accent;
+    bctx.lineWidth = 2;
+    bctx.beginPath();
+    bctx.moveTo(topX - capW * 0.49, topY + 6);
+    bctx.quadraticCurveTo(topX, topY + 19, topX + capW * 0.49, topY + 6);
+    bctx.stroke();
+
+    // Bioluminescent spots across the fungal canopy
+    const spots = [
+      { dx: -0.28, dy: -0.28, r: 4.2, color: accent },
+      { dx: -0.1, dy: -0.4, r: 3.1, color: secondary },
+      { dx: 0.14, dy: -0.34, r: 4.6, color: accent },
+      { dx: 0.3, dy: -0.22, r: 3.0, color: secondary },
+      { dx: 0.0, dy: -0.18, r: 3.4, color: accent },
+    ];
+    for (const spot of spots) {
+      bctx.beginPath();
+      bctx.arc(topX + spot.dx * capW, topY + spot.dy * capH, spot.r, 0, Math.PI * 2);
+      bctx.fillStyle = spot.color;
+      bctx.globalAlpha = 0.78;
+      bctx.fill();
+    }
+
+    bctx.restore();
+  },
+
+  /**
+   * Draws a cluster of glowing mushrooms on the subterranean floor.
+   */
+  drawGlowingMushroomCluster(bctx, cluster) {
+    bctx.save();
+
+    for (const item of cluster.items) {
+      const baseX = cluster.x + item.dx;
+      const baseY = cluster.y + item.dy;
+      const capX = baseX + item.bend;
+      const capY = baseY - item.h;
+
+      // Ground light pool
+      const pool = bctx.createRadialGradient(baseX, baseY, 2, baseX, baseY, item.w * 0.9);
+      pool.addColorStop(0, "rgba(34, 211, 238, 0.16)");
+      pool.addColorStop(1, "rgba(0, 0, 0, 0)");
+      bctx.fillStyle = pool;
+      bctx.beginPath();
+      bctx.arc(baseX, baseY, item.w * 0.9, 0, Math.PI * 2);
+      bctx.fill();
+
+      // Slender organic stem
+      bctx.strokeStyle = "#b8d8ce";
+      bctx.lineWidth = Math.max(2.5, item.w * 0.14);
+      bctx.lineCap = "round";
+      bctx.beginPath();
+      bctx.moveTo(baseX, baseY);
+      bctx.quadraticCurveTo(baseX - item.bend * 0.35, baseY - item.h * 0.52, capX, capY);
+      bctx.stroke();
+
+      // Mushroom cap with dark green base and glowing cyan/green crown
+      bctx.fillStyle = PALETTE.canopyDark;
+      bctx.strokeStyle = item.color;
+      bctx.lineWidth = 2;
+      bctx.beginPath();
+      bctx.ellipse(capX, capY, item.w * 0.5, item.w * 0.28, 0, Math.PI, 0);
+      bctx.quadraticCurveTo(capX, capY + 6, capX - item.w * 0.5, capY);
+      bctx.closePath();
+      bctx.fill();
+      bctx.stroke();
+
+      // Luminous inner cap spot
+      bctx.beginPath();
+      bctx.arc(capX - item.w * 0.1, capY - item.w * 0.12, item.w * 0.08, 0, Math.PI * 2);
+      bctx.fillStyle = item.color;
+      bctx.fill();
+    }
+
+    bctx.restore();
+  },
+
+  /**
+   * Pre-renders the complete dark green, brown, and cyan fungal grove into an offscreen buffer.
    */
   buildBackgroundBuffer() {
     const { logicalWidth, logicalHeight } = GAME_CONFIG;
@@ -248,108 +793,18 @@ const CanvasRenderer = {
     const bctx = buffer.getContext("2d");
     if (!bctx) return null;
 
-    const soilGradient = bctx.createLinearGradient(0, 0, 0, logicalHeight);
-    soilGradient.addColorStop(0, PALETTE.soilTop);
-    soilGradient.addColorStop(0.5, PALETTE.soilMid);
-    soilGradient.addColorStop(1, PALETTE.soilDeep);
-    bctx.fillStyle = soilGradient;
-    bctx.fillRect(0, 0, logicalWidth, logicalHeight);
+    this.drawCavernBackdrop(bctx, logicalWidth, logicalHeight);
+    this.drawDistantGrove(bctx, logicalWidth, logicalHeight);
+    this.drawUndergroundPathways(bctx);
+    this.drawOrganicRoots(bctx);
 
-    const greenGlow = bctx.createRadialGradient(
-      logicalWidth * 0.34,
-      logicalHeight * 0.42,
-      30,
-      logicalWidth * 0.34,
-      logicalHeight * 0.42,
-      430
-    );
-    greenGlow.addColorStop(0, PALETTE.greenGlow);
-    greenGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-    bctx.fillStyle = greenGlow;
-    bctx.fillRect(0, 0, logicalWidth, logicalHeight);
-
-    const cyanGlow = bctx.createRadialGradient(
-      logicalWidth * 0.68,
-      logicalHeight * 0.56,
-      30,
-      logicalWidth * 0.68,
-      logicalHeight * 0.56,
-      420
-    );
-    cyanGlow.addColorStop(0, PALETTE.cyanGlow);
-    cyanGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-    bctx.fillStyle = cyanGlow;
-    bctx.fillRect(0, 0, logicalWidth, logicalHeight);
-
-    // Subtle horizontal soil strata lines
-    bctx.save();
-    bctx.strokeStyle = PALETTE.strataLine;
-    bctx.lineWidth = 1;
-    for (let y = 92; y < logicalHeight; y += 70) {
-      bctx.beginPath();
-      bctx.moveTo(0, y);
-      bctx.bezierCurveTo(
-        logicalWidth * 0.33,
-        y - 10,
-        logicalWidth * 0.66,
-        y + 10,
-        logicalWidth,
-        y - 4
-      );
-      bctx.stroke();
+    for (const tree of FUNGAL_TREES) {
+      this.drawFungalTree(bctx, tree);
     }
-    bctx.restore();
 
-    // Branching subterranean hyphae filaments
-    bctx.save();
-    bctx.lineCap = "round";
-    for (const strand of BACKGROUND_HYPHAE) {
-      bctx.beginPath();
-      bctx.moveTo(strand.startX, strand.startY);
-      bctx.bezierCurveTo(
-        strand.cp1X,
-        strand.cp1Y,
-        strand.cp2X,
-        strand.cp2Y,
-        strand.endX,
-        strand.endY
-      );
-      bctx.strokeStyle =
-        strand.tone === "cyan" ? PALETTE.hyphaeCyan : PALETTE.hyphaeGreen;
-      bctx.lineWidth = strand.width;
-      bctx.stroke();
+    for (const cluster of MUSHROOM_CLUSTERS) {
+      this.drawGlowingMushroomCluster(bctx, cluster);
     }
-    bctx.restore();
-
-    // Subtle glowing fungal silhouettes along bottom corners
-    bctx.save();
-    for (const cap of FUNGAL_CAPS) {
-      bctx.strokeStyle = "rgba(167, 243, 208, 0.18)";
-      bctx.lineWidth = 2.5;
-      bctx.beginPath();
-      bctx.moveTo(cap.x, cap.y);
-      bctx.quadraticCurveTo(cap.x - 3, cap.y - cap.stemH * 0.5, cap.x, cap.y - cap.stemH);
-      bctx.stroke();
-
-      bctx.fillStyle = "rgba(6, 22, 19, 0.92)";
-      bctx.strokeStyle = cap.color;
-      bctx.globalAlpha = 0.4;
-      bctx.lineWidth = 1.5;
-      bctx.beginPath();
-      bctx.ellipse(
-        cap.x,
-        cap.y - cap.stemH,
-        cap.capW * 0.5,
-        cap.capH * 0.55,
-        0,
-        Math.PI,
-        0
-      );
-      bctx.closePath();
-      bctx.fill();
-      bctx.stroke();
-    }
-    bctx.restore();
 
     return buffer;
   },
@@ -363,67 +818,86 @@ const CanvasRenderer = {
   },
 
   /**
-   * Draws the cached background and animated hyphae/spore layers.
+   * Draws the cached grove scene plus smooth animated bio-pulses, halos, and particles.
    */
   renderBackgroundLayer(state) {
     const ctx = this.ctx;
     const { logicalWidth, logicalHeight } = GAME_CONFIG;
-    const elapsedSeconds = state.loop.totalElapsed;
+    const elapsed = state.loop.totalElapsed;
 
     if (this.backgroundBuffer) {
       ctx.drawImage(this.backgroundBuffer, 0, 0, logicalWidth, logicalHeight);
     } else {
-      ctx.fillStyle = PALETTE.soilMid;
+      ctx.fillStyle = PALETTE.cavernMid;
       ctx.fillRect(0, 0, logicalWidth, logicalHeight);
     }
 
-    // Animated hyphae bio-pulses
+    // Soft breathing bioluminescence around fungal trees and mushroom clusters
     ctx.save();
-    for (let i = 0; i < BACKGROUND_HYPHAE.length; i += 2) {
-      const strand = BACKGROUND_HYPHAE[i];
-      const t = ((elapsedSeconds * 0.16 + i * 0.23) % 1 + 1) % 1;
-      const pt = getCubicBezierPoint(strand, t);
-      const pulseColor = strand.tone === "cyan" ? PALETTE.sporeCyan : PALETTE.sporeGreen;
-
+    for (const anchor of GLOW_ANCHORS) {
+      const breath = 0.72 + 0.28 * Math.sin(elapsed * 1.4 + anchor.phase);
+      ctx.globalAlpha = breath;
+      const halo = ctx.createRadialGradient(
+        anchor.x,
+        anchor.y,
+        4,
+        anchor.x,
+        anchor.y,
+        anchor.radius
+      );
+      halo.addColorStop(0, anchor.color);
+      halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
-      ctx.fillStyle =
-        strand.tone === "cyan" ? "rgba(34, 211, 238, 0.13)" : "rgba(74, 222, 128, 0.13)";
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 2.4, 0, Math.PI * 2);
-      ctx.fillStyle = pulseColor;
+      ctx.arc(anchor.x, anchor.y, anchor.radius, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
 
-    // Ambient bioluminescent spores
+    // Animated hyphae bio-pulses traveling along pathways & ceiling roots
     ctx.save();
-    for (const spore of AMBIENT_SPORES) {
-      const pulse =
-        (0.65 + 0.35 * Math.sin(elapsedSeconds * 1.8 + spore.phase)) *
-        state.environment.bioluminescence;
-      const offsetY = Math.sin(elapsedSeconds * spore.speed + spore.phase) * spore.drift;
-      const py = spore.y + offsetY;
+    for (let i = 0; i < PATHWAY_VEINS.length; i++) {
+      const vein = PATHWAY_VEINS[i];
+      const t = ((elapsed * 0.14 + i * 0.21) % 1 + 1) % 1;
+      const pt = getCubicBezierPoint(vein, t);
+      const isCyan = vein.tone === "cyan";
 
-      ctx.globalAlpha = pulse * 0.24;
       ctx.beginPath();
-      ctx.arc(spore.x, py, spore.radius * 4.4, 0, Math.PI * 2);
-      ctx.fillStyle = spore.color;
+      ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = isCyan ? "rgba(34, 211, 238, 0.18)" : "rgba(74, 222, 128, 0.18)";
       ctx.fill();
 
-      ctx.globalAlpha = pulse;
       ctx.beginPath();
-      ctx.arc(spore.x, py, spore.radius, 0, Math.PI * 2);
-      ctx.fillStyle = spore.color;
+      ctx.arc(pt.x, pt.y, 2.3, 0, Math.PI * 2);
+      ctx.fillStyle = isCyan ? PALETTE.cyanBright : PALETTE.particleGreen;
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Drifting glowing green and cyan spore particles
+    ctx.save();
+    for (const p of state.environment.particles) {
+      const twinkle =
+        (0.55 + 0.45 * Math.sin(elapsed * 2.1 + p.phase)) *
+        state.environment.bioluminescence;
+
+      ctx.globalAlpha = twinkle * 0.45;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius * 3.8, 0, Math.PI * 2);
+      ctx.fillStyle = p.haloColor;
+      ctx.fill();
+
+      ctx.globalAlpha = twinkle;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
       ctx.fill();
     }
     ctx.restore();
   },
 
   /**
-   * Renders subtle level-aware atmospheric glow tied to the current level environment.
+   * Renders subtle level-aware atmospheric glow over the grove.
    */
   renderEnvironmentLayer(state) {
     const ctx = this.ctx;
@@ -464,30 +938,18 @@ const CanvasRenderer = {
  * requestAnimationFrame() loop, and rendering synchronization.
  */
 const GameEngine = {
-  /**
-   * Returns the metadata object for the active level.
-   */
   getCurrentLevel() {
     return LEVELS.find((lvl) => lvl.id === gameState.currentLevel) || LEVELS[0];
   },
 
-  /**
-   * Formats score as a zero-padded 4+ digit string.
-   */
   formatScore(score) {
     return String(Math.max(0, Math.floor(score))).padStart(4, "0");
   },
 
-  /**
-   * Formats timer seconds with tenth-of-a-second precision.
-   */
   formatTimer(seconds) {
     return `${Math.max(0, seconds).toFixed(1)}s`;
   },
 
-  /**
-   * Resets score and timer metrics for the currently selected level.
-   */
   resetRunState() {
     const level = this.getCurrentLevel();
     gameState.score = 0;
@@ -498,9 +960,6 @@ const GameEngine = {
     this.syncUiState();
   },
 
-  /**
-   * Updates the active level and resets timer configuration to match it.
-   */
   setLevel(levelId) {
     const validLevel = LEVELS.find((lvl) => lvl.id === Number(levelId));
     if (!validLevel) return;
@@ -509,9 +968,6 @@ const GameEngine = {
     this.resetRunState();
   },
 
-  /**
-   * Transitions between engine UI states ("menu" | "play" | "levels" | "instructions").
-   */
   setState(nextState, moveFocus = true) {
     if (!domRefs.screens[nextState]) return;
     gameState.currentState = nextState;
@@ -547,9 +1003,6 @@ const GameEngine = {
     }
   },
 
-  /**
-   * Synchronizes current level, score, and timer values to the DOM HUD.
-   */
   syncUiState() {
     const activeLevel = this.getCurrentLevel();
     const formattedScore = this.formatScore(gameState.score);
@@ -586,7 +1039,7 @@ const GameEngine = {
   },
 
   /**
-   * Updates engine timing, ambient environment state, and guarded timer hooks.
+   * Updates engine timing, ambient grove particle motion, and guarded timer hooks.
    */
   update(deltaTime) {
     const { loop, environment, timer } = gameState;
@@ -596,13 +1049,20 @@ const GameEngine = {
     loop.frameCount += 1;
     environment.pulsePhase = (environment.pulsePhase + deltaTime * 1.4) % (Math.PI * 2);
 
-    // Timer ticks only when gameplay is active in future phases
+    // Smoothly float glowing spore particles upward through the grove
+    for (const p of environment.particles) {
+      p.y -= p.vy * deltaTime;
+      if (p.y < -12) {
+        p.y = GAME_CONFIG.logicalHeight + 12;
+      }
+      p.x = p.baseX + Math.sin(loop.totalElapsed * p.swaySpeed + p.phase) * p.swayAmp;
+    }
+
     if (timer.isTicking) {
       timer.elapsed += deltaTime;
       timer.remaining = Math.max(0, timer.remaining - deltaTime);
     }
 
-    // Smooth FPS readout updated twice per second
     loop.fpsSampleFrames += 1;
     loop.fpsSampleTime += deltaTime;
     if (loop.fpsSampleTime >= 0.5) {
@@ -618,9 +1078,6 @@ const GameEngine = {
     }
   },
 
-  /**
-   * Main requestAnimationFrame() callback.
-   */
   tick: (timestamp) => {
     const { loop } = gameState;
     if (!loop.isRunning) return;
@@ -641,9 +1098,6 @@ const GameEngine = {
     loop.rafId = window.requestAnimationFrame(GameEngine.tick);
   },
 
-  /**
-   * Starts the requestAnimationFrame() game loop safely.
-   */
   start() {
     if (gameState.loop.isRunning) return;
 
@@ -652,9 +1106,6 @@ const GameEngine = {
     gameState.loop.rafId = window.requestAnimationFrame(this.tick);
   },
 
-  /**
-   * Stops the requestAnimationFrame() game loop cleanly.
-   */
   stop() {
     gameState.loop.isRunning = false;
     if (gameState.loop.rafId !== null) {
@@ -663,9 +1114,6 @@ const GameEngine = {
     }
   },
 
-  /**
-   * Initializes DOM references, event listeners, renderer, and engine loop.
-   */
   init() {
     if (!CanvasRenderer.init()) return;
 
@@ -679,9 +1127,6 @@ const GameEngine = {
   },
 };
 
-/**
- * Caches references to the CSS-styled UI overlay elements.
- */
 function initUiRefs() {
   domRefs.overlay = document.querySelector(".ui-overlay");
   domRefs.screens = {
@@ -702,9 +1147,6 @@ function initUiRefs() {
   domRefs.footerHint = document.getElementById("footerHint");
 }
 
-/**
- * Wires up UI button navigation, sector selection, resize, and visibility events.
- */
 function bindUiEvents() {
   const navButtons = document.querySelectorAll("[data-action='goto']");
   for (const btn of navButtons) {
@@ -730,9 +1172,6 @@ function bindUiEvents() {
   document.addEventListener("visibilitychange", handleVisibilityChange);
 }
 
-/**
- * Supports arrow-key cycling among visible screen buttons and Escape to return.
- */
 function handleKeyDown(event) {
   const activeSection = domRefs.screens[gameState.currentState];
   if (!activeSection) return;
@@ -760,9 +1199,6 @@ function handleKeyDown(event) {
   }
 }
 
-/**
- * Re-applies DPR scaling cleanly when the window resizes.
- */
 function handleResize() {
   CanvasRenderer.configureResolution();
   if (!gameState.loop.isRunning) {
@@ -770,9 +1206,6 @@ function handleResize() {
   }
 }
 
-/**
- * Resets timestamp tracking after tab switches to avoid delta-time spikes.
- */
 function handleVisibilityChange() {
   if (!document.hidden) {
     gameState.loop.lastTimestamp = performance.now();
