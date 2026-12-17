@@ -1,14 +1,14 @@
 # Hyphae Network Clepsydra
 
-**Phase 04 — Fungal Theme Styling**
+**Phase 05 — JavaScript Game Engine Initialization**
 
 A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal network.
 
 ## Project Structure
 
-- `index.html` — Semantic page layout pairing the `1000×600` `<canvas id="gameCanvas">` background with consistent HUD chrome and screen views (`Main Menu`, `Play Standby`, `Level Selection`, `Instructions`).
-- `style.css` — Dark subterranean fungal theme with glowing emerald-green and cyan borders, display/monospace typography, smooth button hover shimmer animations, and responsive `1000:600` layout scaling.
-- `main.js` — DPR-aware canvas background rendering (hyphae bio-pulses, fungal silhouettes, drifting spores) and interactive screen/level state synchronization.
+- `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, engine telemetry (`CURRENT LEVEL`, `PLAYER SCORE`, `CLEPSYDRA TIMER`), and screen views.
+- `style.css` — Dark subterranean fungal theme with glowing emerald-green and cyan borders, smooth button hover animations, and responsive `1000:600` layout scaling.
+- `main.js` — Core `GameEngine` and `CanvasRenderer` architecture managing the game state environment, level tracking, score, clepsydra timer state, and `requestAnimationFrame()` loop.
 - `readme.md` — Project overview, structure, and phase status.
 
 ## Running Locally
@@ -21,8 +21,8 @@ npx serve .
 
 ## Current Status
 
-- [x] Responsive `1000×600` HTML5 canvas with DPR scaling
-- [x] Dark underground fungal theme with glowing green & cyan CSS + canvas effects
-- [x] Smooth button hover animations, refined borders, and consistent visual design across all screens
-- [x] Interactive Main Menu, Play Standby, Level Selection, and Instructions screens
+- [x] Responsive `1000×600` HTML5 canvas with DPR scaling & `CanvasRenderer` pipeline
+- [x] Dark underground fungal theme & consistent UI across all screens
+- [x] Core `GameEngine` initialized (`gameState`, `GAME_STATES`, `currentLevel`, `score`, `timer`)
+- [x] `requestAnimationFrame()` loop with clamped delta-time & FPS tracking
 - [ ] Gameplay mechanics (upcoming phases)

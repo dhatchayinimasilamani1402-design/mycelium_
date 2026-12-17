@@ -103,9 +103,25 @@
                 <p class="screen-meta" id="standbyLevelMeta">
                   Difficulty: Initiate • Flow: Calm Flow
                 </p>
+
+                <div class="telemetry-strip" aria-label="Initialized game engine telemetry">
+                  <div class="telemetry-chip">
+                    <span class="telemetry-label">CURRENT LEVEL</span>
+                    <span class="telemetry-value" id="hudLevelValue">01 • Spore Hollow</span>
+                  </div>
+                  <div class="telemetry-chip">
+                    <span class="telemetry-label">PLAYER SCORE</span>
+                    <span class="telemetry-value" id="hudScoreValue">0000</span>
+                  </div>
+                  <div class="telemetry-chip">
+                    <span class="telemetry-label">CLEPSYDRA TIMER</span>
+                    <span class="telemetry-value" id="hudTimerValue">60.0s</span>
+                  </div>
+                </div>
+
                 <p class="screen-description">
-                  Spore vessel docking bay ready. Racing gameplay mechanics will
-                  be connected in upcoming phases.
+                  Game engine loop and state environment initialized. Racing
+                  gameplay mechanics will be connected in upcoming phases.
                 </p>
                 <div class="button-row">
                   <button
@@ -253,11 +269,11 @@
           </div>
 
           <footer class="hud-bar hud-bottom">
-            <span class="hud-muted">PHASE 04 • FUNGAL THEME</span>
+            <span class="hud-muted" id="engineStatusBadge">PHASE 05 • ENGINE READY</span>
             <span class="hud-hint" id="footerHint">
               HOVER OR USE TAB / ↑ ↓ + ENTER
             </span>
-            <span class="hud-muted">GAMEPLAY: PENDING NEXT PHASE</span>
+            <span class="hud-muted" id="engineFpsBadge">LOOP: 60 FPS</span>
           </footer>
         </div>
       </section>
