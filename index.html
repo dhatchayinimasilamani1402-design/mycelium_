@@ -87,43 +87,40 @@
               </div>
             </section>
 
-            <!-- Screen 2: Play Standby -->
+            <!-- Screen 2: Play / Track View -->
             <section
               id="screen-play"
-              class="game-screen"
+              class="game-screen game-screen--docked"
               aria-labelledby="play-heading"
               hidden
             >
-              <div class="chamber-panel standby-panel">
-                <div class="panel-accent-line" aria-hidden="true"></div>
-                <p class="eyebrow">CHAMBER LAUNCH STANDBY</p>
-                <h2 id="play-heading" class="screen-title">
-                  <span id="standbyLevelTitle">SECTOR 01: Spore Hollow</span>
-                </h2>
-                <p class="screen-meta" id="standbyLevelMeta">
-                  Difficulty: Initiate • Flow: Calm Flow
-                </p>
+              <div class="chamber-panel track-dock-panel">
+                <div class="dock-info">
+                  <p class="eyebrow">HYPHAE CIRCUIT • TRACK READY</p>
+                  <h2 id="play-heading" class="dock-title">
+                    <span id="standbyLevelTitle">SECTOR 01: Spore Hollow</span>
+                  </h2>
+                  <p class="dock-meta" id="standbyLevelMeta">
+                    Difficulty: Initiate • Flow: Calm Flow
+                  </p>
+                </div>
 
-                <div class="telemetry-strip" aria-label="Initialized game engine telemetry">
+                <div class="telemetry-strip telemetry-strip--compact" aria-label="Initialized game engine telemetry">
                   <div class="telemetry-chip">
-                    <span class="telemetry-label">CURRENT LEVEL</span>
+                    <span class="telemetry-label">LEVEL</span>
                     <span class="telemetry-value" id="hudLevelValue">01 • Spore Hollow</span>
                   </div>
                   <div class="telemetry-chip">
-                    <span class="telemetry-label">PLAYER SCORE</span>
+                    <span class="telemetry-label">SCORE</span>
                     <span class="telemetry-value" id="hudScoreValue">0000</span>
                   </div>
                   <div class="telemetry-chip">
-                    <span class="telemetry-label">CLEPSYDRA TIMER</span>
+                    <span class="telemetry-label">TIMER</span>
                     <span class="telemetry-value" id="hudTimerValue">60.0s</span>
                   </div>
                 </div>
 
-                <p class="screen-description">
-                  Game engine loop and state environment initialized. Racing
-                  gameplay mechanics will be connected in upcoming phases.
-                </p>
-                <div class="button-row">
+                <div class="dock-actions">
                   <button
                     type="button"
                     class="fungal-btn fungal-btn--compact"
@@ -269,7 +266,7 @@
           </div>
 
           <footer class="hud-bar hud-bottom">
-            <span class="hud-muted" id="engineStatusBadge">PHASE 06 • FUNGAL GROVE</span>
+            <span class="hud-muted" id="engineStatusBadge">PHASE 07 • HYPHAE PATHWAYS</span>
             <span class="hud-hint" id="footerHint">
               HOVER OR USE TAB / ↑ ↓ + ENTER
             </span>

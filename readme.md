@@ -1,14 +1,14 @@
 # Hyphae Network Clepsydra
 
-**Phase 06 — Underground Fungal Grove Environment**
+**Phase 07 — Hyphae Network Pathways**
 
 A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal grove.
 
 ## Project Structure
 
-- `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, engine telemetry (`CURRENT LEVEL`, `PLAYER SCORE`, `CLEPSYDRA TIMER`), and screen views.
+- `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, a bottom-docked Track View bar (`#screen-play`) that keeps the circuit unobstructed, and menu/selection/instruction screens.
 - `style.css` — Dark green, brown, and cyan subterranean fungal theme with glowing borders, smooth button hover animations, and responsive `1000:600` layout scaling.
-- `main.js` — Core `GameEngine` and `CanvasRenderer` rendering the 2D underground fungal grove (glowing mushrooms, fungal trees, organic roots, underground pathways, hyphae bio-pulses, and drifting glowing particles) inside a `requestAnimationFrame()` loop.
+- `main.js` — `GameEngine` and `CanvasRenderer` rendering the underground fungal grove plus interconnected glowing green & cyan hyphae racing pathways, branching routes, junction nexus hubs, organic roadbed textures, and animated bio-pulses.
 - `readme.md` — Project overview, structure, and phase status.
 
 ## Running Locally
@@ -23,7 +23,7 @@ npx serve .
 
 - [x] Responsive `1000×600` HTML5 canvas with DPR scaling & `CanvasRenderer` pipeline
 - [x] Underground fungal grove 2D background (dark green, brown, cyan palette)
-- [x] Glowing mushrooms, fungal trees, organic roots, underground pathways, and drifting particles
+- [x] Interconnected glowing green & cyan hyphae racing pathways, branching routes, and organic texture
+- [x] Clear track layout with junction hubs, start/clepsydra threshold, and unobstructed Track View dock
 - [x] Core `GameEngine` initialized (`gameState`, `currentLevel`, `score`, `timer`, `requestAnimationFrame()`)
-- [ ] Gameplay mechanics (upcoming phases)
-
+- [ ] Active racing movement & gameplay mechanics (upcoming phases)
