@@ -1,6 +1,6 @@
 # Hyphae Network Clepsydra
 
-**Phase 25 — Level 2: Crystal Siphon Raceway**
+**Phase 26 — Level 2 Gameplay**
 
 A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal grove.
 

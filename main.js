@@ -95,12 +95,17 @@ const LEVELS = [
     baseDuration: 75,
     ambientTint: "rgba(52, 211, 153, 0.06)",
     siphonSpeed: 0.2,
+    dripSpeedFactor: 1.0,
     vesselFillRate: 0.08,
     matchTolerance: 0.08,
     obstacleRadius: 6,
     obstacleBounce: 0.28,
     timedGateChallenges: false,
+    timedVesselAlignment: false,
+    alignLockDuration: 0,
     barrierCycleScale: 1.0,
+    completionBonus: 250,
+    timeBonusRate: 10,
   },
   {
     id: 2,
@@ -109,16 +114,21 @@ const LEVELS = [
     theme: "crystal-cavern",
     isTutorial: false,
     difficulty: "Adept",
-    clepsydraFlow: "Steady Tide",
-    baseDuration: 72,
+    clepsydraFlow: "Rapid Crystal Flow",
+    baseDuration: 68,
     ambientTint: "rgba(56, 189, 248, 0.09)",
-    siphonSpeed: 0.28,
-    vesselFillRate: 0.125,
+    siphonSpeed: 0.3,
+    dripSpeedFactor: 1.35,
+    vesselFillRate: 0.13,
     matchTolerance: 0.055,
     obstacleRadius: 7,
     obstacleBounce: 0.48,
     timedGateChallenges: true,
-    barrierCycleScale: 1.15,
+    timedVesselAlignment: true,
+    alignLockDuration: 18.0,
+    barrierCycleScale: 1.18,
+    completionBonus: 350,
+    timeBonusRate: 12,
   },
   {
     id: 3,
@@ -131,12 +141,17 @@ const LEVELS = [
     baseDuration: 90,
     ambientTint: "rgba(56, 189, 248, 0.07)",
     siphonSpeed: 0.36,
+    dripSpeedFactor: 1.5,
     vesselFillRate: 0.16,
     matchTolerance: 0.04,
     obstacleRadius: 8,
     obstacleBounce: 0.52,
     timedGateChallenges: true,
+    timedVesselAlignment: true,
+    alignLockDuration: 15.0,
     barrierCycleScale: 1.28,
+    completionBonus: 450,
+    timeBonusRate: 14,
   },
 ];
 
@@ -655,9 +670,10 @@ const LEVEL2_GATE_LAYOUTS = [
     linkedVesselId: "west-vessel",
     segmentId: "R1",
     t: 0.56,
-    alignOpenDuration: 7.2,
-    matchOpenDuration: 4.2,
+    alignOpenDuration: 7.0,
+    matchOpenDuration: 4.0,
     timedBonusWindow: 4.4,
+    timedBonusPoints: 175,
   },
   {
     id: "north-gate",
@@ -665,9 +681,21 @@ const LEVEL2_GATE_LAYOUTS = [
     linkedVesselId: "north-vessel",
     segmentId: "R2",
     t: 0.64,
-    alignOpenDuration: 7.2,
-    matchOpenDuration: 4.2,
-    timedBonusWindow: 4.4,
+    alignOpenDuration: 6.4,
+    matchOpenDuration: 3.8,
+    timedBonusWindow: 3.8,
+    timedBonusPoints: 200,
+  },
+  {
+    id: "sapphire-gate",
+    label: "SAPPHIRE SPRINT GATE",
+    linkedVesselId: "east-vessel",
+    segmentId: "R3",
+    t: 0.62,
+    alignOpenDuration: 5.8,
+    matchOpenDuration: 3.6,
+    timedBonusWindow: 3.6,
+    timedBonusPoints: 225,
   },
   {
     id: "east-gate",
@@ -675,9 +703,10 @@ const LEVEL2_GATE_LAYOUTS = [
     linkedVesselId: "east-vessel",
     segmentId: "R4",
     t: 0.44,
-    alignOpenDuration: 7.2,
-    matchOpenDuration: 4.2,
-    timedBonusWindow: 4.4,
+    alignOpenDuration: 6.8,
+    matchOpenDuration: 4.0,
+    timedBonusWindow: 4.0,
+    timedBonusPoints: 175,
   },
   {
     id: "south-gate",
@@ -685,9 +714,10 @@ const LEVEL2_GATE_LAYOUTS = [
     linkedVesselId: "gate-vessel",
     segmentId: "R5",
     t: 0.48,
-    alignOpenDuration: 7.2,
-    matchOpenDuration: 4.2,
-    timedBonusWindow: 4.4,
+    alignOpenDuration: 6.5,
+    matchOpenDuration: 3.8,
+    timedBonusWindow: 3.8,
+    timedBonusPoints: 200,
   },
 ];
 
@@ -732,11 +762,13 @@ const LEVEL2_BARRIER_LAYOUTS = [
 
 const LEVEL2_OBSTACLE_SPECS = [
   { id: "l2-obs-r1", segmentId: "R1", t: 0.28, lateralOffset: 12.5, radius: 7, kind: "crystal", isMoving: false },
-  { id: "l2-obs-r3", segmentId: "R3", t: 0.72, lateralOffset: -12.5, radius: 7.5, kind: "crystal", isMoving: false },
-  { id: "l2-obs-r6", segmentId: "R6", t: 0.32, lateralOffset: 12.5, radius: 7.5, kind: "sporepod", isMoving: false },
-  { id: "l2-move-r2", segmentId: "R2", t: 0.34, tMin: 0.18, tMax: 0.48, speedT: 0.24, lateralAmp: 8, lateralFreq: 2.2, radius: 8.5, kind: "crystal-drone", isMoving: true },
-  { id: "l2-move-r3", segmentId: "R3", t: 0.4, tMin: 0.22, tMax: 0.56, speedT: 0.26, lateralAmp: 8, lateralFreq: 2.4, radius: 8.5, kind: "crystal-drone", isMoving: true },
-  { id: "l2-move-r4", segmentId: "R4", t: 0.72, tMin: 0.58, tMax: 0.86, speedT: 0.22, lateralAmp: 7, lateralFreq: 1.9, radius: 8.5, kind: "crystal-drone", isMoving: true },
+  { id: "l2-obs-r3", segmentId: "R3", t: 0.8, lateralOffset: -12.5, radius: 7.5, kind: "crystal", isMoving: false },
+  { id: "l2-obs-r6", segmentId: "R6", t: 0.32, lateralOffset: 12.5, radius: 7.5, kind: "crystal", isMoving: false },
+  { id: "l2-obs-r5", segmentId: "R5", t: 0.72, lateralOffset: -12.5, radius: 7.5, kind: "crystal", isMoving: false },
+  { id: "l2-obs-x1", segmentId: "X1", t: 0.28, lateralOffset: 10.5, radius: 7, kind: "crystal", isMoving: false },
+  { id: "l2-move-r2", segmentId: "R2", t: 0.34, tMin: 0.18, tMax: 0.48, speedT: 0.25, lateralAmp: 8, lateralFreq: 2.2, radius: 8.5, kind: "crystal-drone", isMoving: true },
+  { id: "l2-move-r3", segmentId: "R3", t: 0.3, tMin: 0.16, tMax: 0.44, speedT: 0.27, lateralAmp: 8, lateralFreq: 2.4, radius: 8.5, kind: "crystal-drone", isMoving: true },
+  { id: "l2-move-r4", segmentId: "R4", t: 0.72, tMin: 0.58, tMax: 0.86, speedT: 0.23, lateralAmp: 7, lateralFreq: 1.9, radius: 8.5, kind: "crystal-drone", isMoving: true },
   { id: "l2-move-x5", segmentId: "X5", t: 0.5, tMin: 0.22, tMax: 0.78, speedT: 0.3, lateralAmp: 5, lateralFreq: 2.6, radius: 8, kind: "crystal-drone", isMoving: true },
 ];
 
@@ -1508,6 +1540,8 @@ function createClepsydraVessels(bp = getActiveBlueprint()) {
       dripStreak: 0,
       dripBeatFlash: 0,
       dripTimingReady: false,
+      alignLockDuration: levelCfg.timedVesselAlignment ? (levelCfg.alignLockDuration || 18.0) : 0,
+      alignLockTimer: 0,
       bubbles: [
         { dx: -0.18, progress: 0.15, r: 1.4, speed: 0.34, phase: 0.4 },
         { dx: 0.04, progress: 0.48, r: 1.8, speed: 0.42, phase: 1.7 },
@@ -1556,6 +1590,7 @@ function createClepsydraGates(bp = getActiveBlueprint()) {
       timedChallenge,
       timedWindowDuration: cfg.timedBonusWindow || 4.2,
       timedWindowRemaining: 0,
+      timedBonusPoints: cfg.timedBonusPoints || 175,
       openReason: "locked", // "locked" | "matched" | "aligned" | "manual" | "circuit"
       closingWarning: false,
       passAwarded: false,
@@ -3218,10 +3253,18 @@ const CanvasRenderer = {
       let badgeAlpha = 1;
 
       if (isAligned) {
-        badgeLabel = "ALIGNED ✓";
-        badgeStroke = PALETTE.particleGreen;
-        badgeFill = "rgba(6, 46, 38, 0.94)";
-        badgeText = "#bbf7d0";
+        if (vessel.alignLockDuration > 0 && !state.runProgress.finishGateUnlocked) {
+          const warnLock = vessel.alignLockTimer <= 5.0;
+          badgeLabel = `LOCK ${vessel.alignLockTimer.toFixed(1)}s`;
+          badgeStroke = warnLock ? PALETTE.collisionAmber : PALETTE.particleGreen;
+          badgeFill = warnLock ? "rgba(66, 40, 8, 0.94)" : "rgba(6, 46, 38, 0.94)";
+          badgeText = warnLock ? "#fde68a" : "#bbf7d0";
+        } else {
+          badgeLabel = "ALIGNED ✓";
+          badgeStroke = PALETTE.particleGreen;
+          badgeFill = "rgba(6, 46, 38, 0.94)";
+          badgeText = "#bbf7d0";
+        }
       } else if (failFlash > 0.15) {
         badgeLabel = "MISALIGNED";
         badgeStroke = PALETTE.collisionCoral;
@@ -3254,6 +3297,12 @@ const CanvasRenderer = {
         ctx.font = "700 9.5px 'Cascadia Mono', 'Consolas', monospace";
         ctx.fillStyle = badgeText;
         ctx.fillText(badgeLabel, vx, badgeY + 0.5);
+
+        if (isAligned && vessel.alignLockDuration > 0 && !state.runProgress.finishGateUnlocked) {
+          const lockRatio = Math.max(0, Math.min(1, vessel.alignLockTimer / vessel.alignLockDuration));
+          ctx.fillStyle = badgeStroke;
+          ctx.fillRect(vx - bw * 0.5 + 3, badgeY + 5, (bw - 6) * lockRatio, 1.8);
+        }
         ctx.restore();
       }
 
@@ -4744,8 +4793,8 @@ const CanvasRenderer = {
 
         if (isOpen) {
           if (gate.timedChallenge && gate.timedWindowRemaining > 0) {
-            label = `RUSH ${gate.timedWindowRemaining.toFixed(1)}s • +175`;
-            badgeW = 104;
+            label = `RUSH ${gate.timedWindowRemaining.toFixed(1)}s • +${gate.timedBonusPoints || 175}`;
+            badgeW = 108;
             strokeCol = closingWarning ? PALETTE.collisionAmber : PALETTE.cyanBright;
             fillCol = "rgba(8, 42, 64, 0.94)";
             textCol = "#a5f3fc";
@@ -5303,7 +5352,7 @@ const GameEngine = {
    */
   getEffectiveDripInterval() {
     const level = this.getCurrentLevel();
-    const sectorSpeedFactor = 1 + (level.id - 1) * 0.1;
+    const sectorSpeedFactor = level.dripSpeedFactor || 1 + (level.id - 1) * 0.1;
     const rateScale = Math.max(
       DRIP_TIMING_CONFIG.minRateScale,
       Math.min(DRIP_TIMING_CONFIG.maxRateScale, gameState.dripTiming.rateScale || 1)
@@ -5409,6 +5458,8 @@ const GameEngine = {
       vessel.dripBeatFlash = 0;
       vessel.dripStreak = 0;
       vessel.dripTimingReady = vessel.isMatched;
+      vessel.alignLockDuration = level.timedVesselAlignment ? (level.alignLockDuration || 18.0) : 0;
+      vessel.alignLockTimer = 0;
     }
     gameState.entities.matchedVesselsCount = matchedCount;
     gameState.entities.alignedVesselsCount = 0;
@@ -5640,6 +5691,10 @@ const GameEngine = {
     return (
       gameState.entities.gates.find((g) => g.linkedVesselId === vesselId) || null
     );
+  },
+
+  findGatesForVessel(vesselId) {
+    return gameState.entities.gates.filter((g) => g.linkedVesselId === vesselId);
   },
 
   /**
@@ -5974,8 +6029,9 @@ const GameEngine = {
     gameState.input.heldDirections.clear();
 
     if (outcome === "victory") {
-      rp.timeBonus = Math.round(gameState.timer.remaining * 10);
-      rp.completionBonus = 250;
+      const timeRate = level.timeBonusRate || 10;
+      rp.timeBonus = Math.round(gameState.timer.remaining * timeRate);
+      rp.completionBonus = level.completionBonus || 250;
       this.addScore(rp.timeBonus + rp.completionBonus);
       this.unlockNextLevel(level.id);
       this.launchVictoryAnimation();
@@ -6248,7 +6304,9 @@ const GameEngine = {
       if (domRefs.completeSubtitle) {
         domRefs.completeSubtitle.textContent = isWin
           ? `Victory! +${rp.completionBonus} clear bonus and +${rp.timeBonus} time bonus awarded.`
-          : "Complete Level 1 before the timer expires to unlock Level 2.";
+          : activeLevel.id === 1
+            ? "Complete Level 1 before the timer expires to unlock Level 2."
+            : `Align all vessels and cross the Finish Gate before time expires to clear ${activeLevel.code}.`;
       }
       if (domRefs.completeUnlockBadge) {
         if (isWin && justUnlocked === nextId && nextLevelObj) {
@@ -6630,8 +6688,10 @@ const GameEngine = {
       return true;
     }
 
+    const level = this.getCurrentLevel();
     const cmp = this.compareVesselWaterLevel(vessel);
-    const linkedGate = this.findGateForVessel(vessel.id);
+    const linkedGates = this.findGatesForVessel(vessel.id);
+    const linkedGate = linkedGates[0] || null;
 
     if (cmp.matched) {
       vessel.isAligned = true;
@@ -6650,6 +6710,8 @@ const GameEngine = {
       vessel.surfaceRippleWidth = 5;
       vessel.clickPulse = 1;
       vessel.clickGlow = 1;
+      vessel.alignLockDuration = level.timedVesselAlignment ? (level.alignLockDuration || 18.0) : 0;
+      vessel.alignLockTimer = vessel.alignLockDuration;
 
       const onBeat = this.isInDripBeatWindow() || vessel.dripBeatFlash > 0.35;
       if (onBeat) {
@@ -6664,8 +6726,8 @@ const GameEngine = {
         onBeat ? "#67e8f9" : PALETTE.particleGreen
       );
 
-      if (linkedGate) {
-        this.openGate(linkedGate, "aligned", linkedGate.alignOpenDuration);
+      for (const gate of linkedGates) {
+        this.openGate(gate, "aligned", gate.alignOpenDuration);
       }
 
       const linkedBarrier = this.findBarrierForVessel(vessel.id);
@@ -6681,14 +6743,14 @@ const GameEngine = {
 
       if (alignedCount === gameState.entities.clepsydraVessels.length) {
         this.addScore(300);
-        gameState.entities.circuitResetTimer = 3.0;
+        gameState.entities.circuitResetTimer = level.timedVesselAlignment ? 0 : 3.0;
         gameState.runProgress.finishGateUnlocked = true;
         gameState.runProgress.circuitsCompleted += 1;
         for (const g of gameState.entities.gates) {
-          this.openGate(g, "circuit", 6.0);
+          this.openGate(g, "circuit", 6.5);
         }
         for (const b of gameState.entities.barriers) {
-          this.harmonizeBarrierToCyan(b, 6.0);
+          this.harmonizeBarrierToCyan(b, 6.5);
         }
         this.spawnClickBurst(495, 266, "CIRCUIT COMPLETE +300", "#a7f3d0");
         this.setMatchFeedback(
@@ -6697,9 +6759,12 @@ const GameEngine = {
           4.0
         );
       } else {
+        const gateNames = linkedGates.map((g) => g.label).join(" & ");
+        const lockNote =
+          vessel.alignLockDuration > 0 ? ` (${vessel.alignLockDuration.toFixed(0)}s SEAL)` : "";
         this.setMatchFeedback(
           "success",
-          `✓ ${vessel.label} MATCHED (${Math.round(vessel.targetLevel * 100)}%) — ${linkedGate ? linkedGate.label : "GATE"} UNLOCKED (+${points})`,
+          `✓ ${vessel.label} MATCHED (${Math.round(vessel.targetLevel * 100)}%)${lockNote} — ${gateNames || "GATE"} UNLOCKED (+${points})`,
           2.8
         );
       }
@@ -6718,13 +6783,13 @@ const GameEngine = {
     vessel.levelDeltaPct = cmp.deltaPct;
     vessel.levelDirection = cmp.direction;
 
-    if (linkedGate) {
-      linkedGate.isOpen = false;
-      linkedGate.isUnlocked = false;
-      linkedGate.openTimer = 0;
-      linkedGate.hitFlash = 1;
-      linkedGate.rejectFlash = 1;
-      linkedGate.tetherFlash = 1;
+    for (const gate of linkedGates) {
+      gate.isOpen = false;
+      gate.isUnlocked = false;
+      gate.openTimer = 0;
+      gate.hitFlash = 1;
+      gate.rejectFlash = 1;
+      gate.tetherFlash = 1;
     }
 
     this.addScore(-25);
@@ -6898,6 +6963,34 @@ const GameEngine = {
       vessel.isProximityTarget = isPlaying && !vessel.isAligned && playerDist <= 76;
 
       if (vessel.isAligned) {
+        if (
+          isPlaying &&
+          level.timedVesselAlignment &&
+          !gameState.runProgress.finishGateUnlocked &&
+          vessel.alignLockDuration > 0
+        ) {
+          vessel.alignLockTimer = Math.max(0, vessel.alignLockTimer - deltaTime);
+          if (vessel.alignLockTimer <= 0) {
+            vessel.isAligned = false;
+            vessel.alignmentStatus = "pending";
+            vessel.failFlash = 0.9;
+            vessel.fillDirection = 1;
+            vessel.fillLevel = Math.max(vessel.minFill, Number((vessel.targetLevel - 0.18).toFixed(2)));
+            vessel.displayFillLevel = vessel.fillLevel;
+            vessel.isMatched = false;
+            vessel.matchProgress = 0;
+            for (const g of this.findGatesForVessel(vessel.id)) {
+              this.closeGate(g, false);
+            }
+            this.spawnClickBurst(vessel.x, vessel.y - 12, "SEAL EXPIRED!", PALETTE.collisionAmber);
+            this.setMatchFeedback(
+              "failure",
+              `⏱ ${vessel.label} TIMED ALIGNMENT EXPIRED — RE-SYNC VESSEL!`,
+              2.6
+            );
+            continue;
+          }
+        }
         alignedCount += 1;
         matchedCount += 1;
         vessel.fillLevel = vessel.targetLevel;
@@ -6941,26 +7034,32 @@ const GameEngine = {
           matchedCount += 1;
         }
 
-        const matchedGate = this.findGateForVessel(vessel.id);
+        const matchedGates = this.findGatesForVessel(vessel.id);
+        const primaryMatchedGate = matchedGates[0] || null;
         if (!wasMatched && nowMatched) {
-          vessel.matchHoldTimer = 0.65;
+          vessel.matchHoldTimer = level.timedVesselAlignment ? 0.5 : 0.65;
           vessel.matchBurstAlpha = 0.95;
           vessel.matchBurstRadius = vessel.width * 0.52;
           vessel.surfaceRippleAlpha = 0.95;
           vessel.surfaceRippleWidth = 4;
 
-          if (matchedGate) {
-            const unlocked = this.openGate(matchedGate, "matched", matchedGate.matchOpenDuration);
-            if (unlocked && isPlaying) {
-              this.setMatchFeedback(
-                "success",
-                `✓ ${vessel.label} LEVEL MATCH (${Math.round(cmp.current * 100)}%) — ${matchedGate.label} UNLOCKED`,
-                2.2
-              );
+          let anyUnlocked = false;
+          for (const g of matchedGates) {
+            if (this.openGate(g, "matched", g.matchOpenDuration)) {
+              anyUnlocked = true;
             }
           }
-        } else if (wasMatched && !nowMatched && matchedGate && !matchedGate.isOpen) {
-          matchedGate.isUnlocked = false;
+          if (anyUnlocked && primaryMatchedGate && isPlaying) {
+            this.setMatchFeedback(
+              "success",
+              `✓ ${vessel.label} LEVEL MATCH (${Math.round(cmp.current * 100)}%) — ${primaryMatchedGate.label} UNLOCKED`,
+              2.2
+            );
+          }
+        } else if (wasMatched && !nowMatched) {
+          for (const g of matchedGates) {
+            if (!g.isOpen) g.isUnlocked = false;
+          }
         }
 
         const targetProgress = nowMatched ? 1 : 0;
@@ -7136,13 +7235,14 @@ const GameEngine = {
             gameState.runProgress.gatesTraversed += 1;
             const timedHit = Boolean(gate.timedChallenge && gate.timedWindowRemaining > 0);
             if (timedHit) {
+              const pts = gate.timedBonusPoints || 175;
               gameState.runProgress.timedGatesCleared += 1;
               player.boostTimer = 1.6;
-              this.addScore(175);
-              this.spawnClickBurst(gate.x, gate.y - 16, "TIMED GATE +175", PALETTE.cyanBright);
+              this.addScore(pts);
+              this.spawnClickBurst(gate.x, gate.y - 16, `TIMED GATE +${pts}`, PALETTE.cyanBright);
               this.setMatchFeedback(
                 "success",
-                `✦ ${gate.label} TIMED CHALLENGE CLEARED (+175)!`,
+                `✦ ${gate.label} TIMED CHALLENGE CLEARED (+${pts})!`,
                 2.2
               );
             } else {
