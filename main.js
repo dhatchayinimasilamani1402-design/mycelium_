@@ -1,10 +1,10 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 14: Collision Detection
- * Implements player-vs-obstacle collision, player-vs-pathway boundary detection,
- * smooth physical collision response, overlap prevention across game objects,
- * and glowing cyan/amber collision feedback on the 1000x600 canvas.
+ * Hyphae Network Clepsydra — Phase 15: Player Animation Enhancements
+ * Upgrades the Fantasy Fungal Explorer with smooth running & idle animations,
+ * 2D movement-direction animation (directional lean, eye tracking, scarf trail),
+ * footstep & walking spore particle effects, and layered glowing effects.
  */
 
 const GAME_CONFIG = {
@@ -679,7 +679,7 @@ function createFungalExplorer() {
   const startSeg = TRACK_NETWORK.segmentMap.M4;
   const startSample = sampleSegmentLut(startSeg.lut, 0);
   const trailParticles = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 20; i++) {
     trailParticles.push({
       active: false,
       x: startSample.x,
@@ -688,7 +688,19 @@ function createFungalExplorer() {
       vy: 0,
       radius: 2,
       life: 0,
-      maxLife: 0.7,
+      maxLife: 0.75,
+      isCyan: i % 2 === 0,
+    });
+  }
+
+  const footstepRings = [];
+  for (let i = 0; i < 8; i++) {
+    footstepRings.push({
+      active: false,
+      x: startSample.x,
+      y: startSample.y,
+      radius: 2,
+      alpha: 0,
       isCyan: i % 2 === 0,
     });
   }
@@ -704,11 +716,15 @@ function createFungalExplorer() {
     dir: 1,
     angle: startSample.angle,
     facing: -1,
+    smoothFacing: -1,
+    smoothDirX: -1,
+    smoothDirY: 0,
     speed: 0,
     maxSpeed: 126,
     animState: "idle", // "idle" | "running"
     runBlend: 0,
     runCycle: 0,
+    prevStrideSign: 0,
     idleTime: 0,
     tourIndex: 0,
     pauseTimer: 1.2,
@@ -718,6 +734,7 @@ function createFungalExplorer() {
     collisionCount: 0,
     trailSpawnTimer: 0,
     trailParticles,
+    footstepRings,
   };
 }
 
@@ -967,7 +984,7 @@ function createGroveParticles(count) {
 const initialVessels = createClepsydraVessels();
 
 const gameState = {
-  phase: "collision-detection",
+  phase: "player-animation",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -2414,8 +2431,8 @@ const CanvasRenderer = {
 
   /**
    * Renders the Fantasy Fungal Explorer character on the hyphae pathways with
-   * idle & running animations, articulated stride, glowing mushroom cap,
-   * spore-lantern, and trailing bioluminescent motes.
+   * smooth running & idle animations, 2D movement-direction expression,
+   * walking footstep particles, and layered bioluminescent glowing effects.
    */
   renderPlayer(state) {
     const player = state.entities.player;
@@ -2423,41 +2440,79 @@ const CanvasRenderer = {
 
     const ctx = this.ctx;
     const elapsed = state.loop.totalElapsed;
-    const { x, y, facing, runBlend, runCycle, idleTime, trailParticles } = player;
+    const {
+      x,
+      y,
+      smoothFacing,
+      smoothDirX,
+      smoothDirY,
+      runBlend,
+      runCycle,
+      idleTime,
+      trailParticles,
+      footstepRings,
+    } = player;
 
-    // 1. Trailing glowing spore motes behind the explorer
+    // Effective horizontal facing factor (keeps smooth directional turn feel)
+    const dirSign = smoothFacing >= 0 ? 1 : -1;
+    const turnSquash = Math.max(0.55, Math.abs(smoothFacing));
+
+    // 1. Walking footstep rings & trailing glowing spore particles
     ctx.save();
+    for (const ring of footstepRings) {
+      if (!ring.active) continue;
+      ctx.globalAlpha = ring.alpha * 0.7;
+      ctx.strokeStyle = ring.isCyan ? PALETTE.cyanBright : PALETTE.particleGreen;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.ellipse(ring.x, ring.y + 1, ring.radius, ring.radius * 0.48, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     for (const mote of trailParticles) {
       if (!mote.active) continue;
       const ratio = Math.max(0, mote.life / mote.maxLife);
       const color = mote.isCyan ? PALETTE.cyanBright : PALETTE.particleGreen;
 
-      ctx.globalAlpha = ratio * 0.28;
+      ctx.globalAlpha = ratio * 0.32;
       ctx.beginPath();
-      ctx.arc(mote.x, mote.y, mote.radius * 3.1, 0, Math.PI * 2);
+      ctx.arc(mote.x, mote.y, mote.radius * 3.2, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
 
-      ctx.globalAlpha = ratio * 0.85;
+      ctx.globalAlpha = ratio * 0.9;
       ctx.beginPath();
-      ctx.arc(mote.x, mote.y, mote.radius * (0.6 + ratio * 0.5), 0, Math.PI * 2);
+      ctx.arc(mote.x, mote.y, mote.radius * (0.55 + ratio * 0.55), 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
     }
     ctx.restore();
 
-    // 2. Ground bioluminescent aura & contact shadow
+    // 2. Multi-layered glowing character aura, rotating idle spore ring & contact shadow
     ctx.save();
-    const auraPulse = 0.82 + 0.18 * Math.sin(elapsed * 3.2);
-    const auraRadius = (22 + runBlend * 6) * auraPulse;
+    const auraPulse = 0.84 + 0.16 * Math.sin(elapsed * 3.2);
+    const auraRadius = (24 + runBlend * 8) * auraPulse;
     const groundAura = ctx.createRadialGradient(x, y, 2, x, y, auraRadius);
-    groundAura.addColorStop(0, "rgba(34, 211, 238, 0.34)");
-    groundAura.addColorStop(0.55, "rgba(52, 211, 153, 0.18)");
+    groundAura.addColorStop(0, "rgba(103, 232, 249, 0.4)");
+    groundAura.addColorStop(0.5, "rgba(52, 211, 153, 0.2)");
     groundAura.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = groundAura;
     ctx.beginPath();
-    ctx.ellipse(x, y + 1, auraRadius, auraRadius * 0.48, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 1, auraRadius, auraRadius * 0.5, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Subtle pulsing mycelial rune ring beneath feet during idle
+    if (runBlend < 0.85) {
+      ctx.globalAlpha = (1 - runBlend) * (0.35 + 0.18 * Math.sin(idleTime * 2.4));
+      ctx.strokeStyle = PALETTE.cyanBright;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.ellipse(x, y + 1, 13.5, 6, 0, idleTime * 0.9, idleTime * 0.9 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
 
     if (player.boundaryFlash > 0.02) {
       ctx.globalAlpha = player.boundaryFlash * 0.65;
@@ -2469,43 +2524,58 @@ const CanvasRenderer = {
       ctx.globalAlpha = 1;
     }
 
-    ctx.fillStyle = "rgba(2, 8, 7, 0.68)";
+    ctx.fillStyle = "rgba(2, 8, 7, 0.7)";
     ctx.beginPath();
-    ctx.ellipse(x, y + 1, 9.5 - runBlend * 1.2, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 1, 9.5 - runBlend * 1.4, 4, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // 3. Character local animation metrics (smooth blend between idle and running)
-    const idleBob = Math.sin(idleTime * 2.8) * 1.3 * (1 - runBlend);
-    const idleBreath = Math.sin(idleTime * 2.8) * 0.035 * (1 - runBlend);
-    const runBounce = Math.abs(Math.sin(runCycle)) * 3.4 * runBlend;
+    // 3. Character local animation metrics (idle breathing vs dynamic stride & squash-stretch)
+    const idleBob = Math.sin(idleTime * 2.8) * 1.35 * (1 - runBlend);
+    const idleBreath = Math.sin(idleTime * 2.8) * 0.04 * (1 - runBlend);
+    const runWave = Math.sin(runCycle);
+    const runBounce = Math.abs(runWave) * 3.8 * runBlend;
     const bodyY = idleBob - runBounce;
-    const stride = Math.sin(runCycle) * runBlend;
-    const lean = facing * 0.11 * runBlend;
-    const capTilt = Math.sin(idleTime * 1.8) * 0.04 * (1 - runBlend) - facing * 0.06 * runBlend;
+    const stride = runWave * runBlend;
+    const verticalLift = smoothDirY * 1.6 * runBlend;
+
+    // Subtle squash & stretch on stride apex/impact
+    const stretchY = 1 + (Math.abs(runWave) - 0.5) * 0.1 * runBlend + idleBreath * 0.5;
+    const squashX = (1 / stretchY) * turnSquash;
+
+    // Directional lean & cap lag
+    const lean = smoothDirX * 0.16 * runBlend + Math.sin(idleTime * 1.5) * 0.025 * (1 - runBlend);
+    const capLagY = -Math.sin(runCycle - 0.6) * 1.2 * runBlend;
+    const capTilt =
+      Math.sin(idleTime * 1.8) * 0.055 * (1 - runBlend) -
+      smoothDirX * 0.08 * runBlend;
 
     ctx.save();
     ctx.translate(x, y);
 
-    // 4. Flowing bioluminescent explorer scarf / cape tail
-    const scarfWave = Math.sin(elapsed * 5.2 + runCycle * 1.4) * (1.8 + runBlend * 2.8);
+    // 4. Directional flowing bioluminescent scarf / cape tail (streams opposite 2D velocity)
+    const trailDirX = Math.abs(smoothDirX) > 0.15 ? -smoothDirX : -dirSign;
+    const trailDirY = -smoothDirY;
+    const scarfFlutter = Math.sin(elapsed * 6.5 + runCycle * 1.5) * (1.8 + runBlend * 3.2);
+    const scarfLen = 13 + runBlend * 10;
+
     ctx.save();
     ctx.translate(0, bodyY - 12);
-    ctx.fillStyle = "rgba(14, 116, 144, 0.85)";
+    ctx.fillStyle = "rgba(14, 116, 144, 0.88)";
     ctx.strokeStyle = PALETTE.cyanBright;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(-facing * 3, -2);
+    ctx.moveTo(trailDirX * 2.5, -2);
     ctx.quadraticCurveTo(
-      -facing * (11 + runBlend * 7),
-      -1 + scarfWave * 0.4,
-      -facing * (15 + runBlend * 9),
-      5 + scarfWave
+      trailDirX * (scarfLen * 0.6),
+      trailDirY * 3 + scarfFlutter * 0.45,
+      trailDirX * scarfLen,
+      4 + trailDirY * 6 + scarfFlutter
     );
     ctx.quadraticCurveTo(
-      -facing * (8 + runBlend * 4),
-      6 + scarfWave * 0.5,
-      -facing * 2,
+      trailDirX * (scarfLen * 0.45),
+      6 + trailDirY * 3 + scarfFlutter * 0.5,
+      trailDirX * 1.5,
       3
     );
     ctx.closePath();
@@ -2513,51 +2583,63 @@ const CanvasRenderer = {
     ctx.stroke();
     ctx.restore();
 
-    // 5. Articulated explorer legs & glowing-sole boots
-    const backFootX = -stride * 6.5;
-    const backFootY = -Math.max(0, -stride) * 3.6;
-    const frontFootX = stride * 6.5;
-    const frontFootY = -Math.max(0, stride) * 3.6;
+    // 5. Articulated explorer legs & glowing-sole boots (scaled with directional stride)
+    const strideSpan = 7.0 * (0.65 + 0.35 * Math.abs(smoothDirX));
+    const backFootX = -stride * strideSpan;
+    const backFootY = -Math.max(0, -stride) * 4.2 + verticalLift * 0.35;
+    const frontFootX = stride * strideSpan;
+    const frontFootY = -Math.max(0, stride) * 4.2 - verticalLift * 0.35;
 
     // Back leg + boot
     ctx.strokeStyle = "#102820";
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(-facing * 2.2, bodyY - 7);
+    ctx.moveTo(-smoothFacing * 2.2, bodyY - 7);
     ctx.lineTo(backFootX, backFootY - 1.5);
     ctx.stroke();
 
     ctx.fillStyle = PALETTE.barkHighlight;
     ctx.beginPath();
-    ctx.ellipse(backFootX + facing * 1.2, backFootY - 1, 3.4, 2.1, 0, 0, Math.PI * 2);
+    ctx.ellipse(backFootX + dirSign * 1.2, backFootY - 1, 3.4, 2.1, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Front leg + boot
     ctx.strokeStyle = "#183c30";
     ctx.beginPath();
-    ctx.moveTo(facing * 2.2, bodyY - 7);
+    ctx.moveTo(smoothFacing * 2.2, bodyY - 7);
     ctx.lineTo(frontFootX, frontFootY - 1.5);
     ctx.stroke();
 
     ctx.fillStyle = "#5c3c27";
     ctx.beginPath();
-    ctx.ellipse(frontFootX + facing * 1.4, frontFootY - 1, 3.6, 2.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(frontFootX + dirSign * 1.4, frontFootY - 1, 3.6, 2.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = PALETTE.cyanBright;
-    ctx.fillRect(frontFootX - 1.5, frontFootY + 0.5, 4.2, 1);
+    ctx.fillRect(frontFootX - 1.5, frontFootY + 0.5, 4.2, 1.1);
 
-    // 6. Upper torso, cloak, spore-lantern, head & glowing fungal cap
+    // 6. Upper torso, cloak, spore-lantern, directional eyes & glowing fungal cap
     ctx.translate(0, bodyY);
     ctx.rotate(lean);
+    ctx.scale(squashX, stretchY);
+
+    // Soft glowing character body aura
+    const bodyGlow = ctx.createRadialGradient(0, -14, 2, 0, -14, 22);
+    bodyGlow.addColorStop(0, "rgba(34, 211, 238, 0.22)");
+    bodyGlow.addColorStop(0.6, "rgba(74, 222, 128, 0.1)");
+    bodyGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = bodyGlow;
+    ctx.beginPath();
+    ctx.arc(0, -14, 22, 0, Math.PI * 2);
+    ctx.fill();
 
     // Cloak torso
     const cloakGrad = ctx.createLinearGradient(0, -18, 0, -4);
     cloakGrad.addColorStop(0, "#165944");
     cloakGrad.addColorStop(1, "#0b2e22");
     ctx.fillStyle = cloakGrad;
-    ctx.strokeStyle = "rgba(103, 232, 249, 0.72)";
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.78)";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(-6.5, -5.5);
@@ -2573,93 +2655,92 @@ const CanvasRenderer = {
     ctx.strokeStyle = PALETTE.barkHighlight;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(-facing * 4.5, -16);
-    ctx.lineTo(facing * 4.5, -8.5);
+    ctx.moveTo(-dirSign * 4.5, -16);
+    ctx.lineTo(dirSign * 4.5, -8.5);
     ctx.stroke();
 
     // Swinging glowing spore-lantern on front arm
-    const lanternSwing = Math.sin(runCycle) * 2.2 * runBlend + Math.sin(idleTime * 2.2) * 0.8 * (1 - runBlend);
-    const lanternX = facing * 8.5 + lanternSwing * 0.4;
-    const lanternY = -10.5 + Math.abs(lanternSwing) * 0.25;
+    const lanternSwing =
+      Math.sin(runCycle) * 2.6 * runBlend +
+      Math.sin(idleTime * 2.2) * 0.9 * (1 - runBlend);
+    const lanternX = dirSign * 8.6 + lanternSwing * 0.45;
+    const lanternY = -10.5 + Math.abs(lanternSwing) * 0.25 + smoothDirY * 1.2 * runBlend;
 
     ctx.strokeStyle = PALETTE.barkHighlight;
     ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.moveTo(facing * 4.5, -13.5);
+    ctx.moveTo(dirSign * 4.5, -13.5);
     ctx.lineTo(lanternX, lanternY - 2.5);
     ctx.stroke();
 
-    const lanternGlow = ctx.createRadialGradient(lanternX, lanternY, 1, lanternX, lanternY, 11);
-    lanternGlow.addColorStop(0, "rgba(103, 232, 249, 0.65)");
-    lanternGlow.addColorStop(0.55, "rgba(74, 222, 128, 0.24)");
+    const lanternGlow = ctx.createRadialGradient(lanternX, lanternY, 1, lanternX, lanternY, 13);
+    lanternGlow.addColorStop(0, "rgba(103, 232, 249, 0.78)");
+    lanternGlow.addColorStop(0.55, "rgba(74, 222, 128, 0.28)");
     lanternGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = lanternGlow;
     ctx.beginPath();
-    ctx.arc(lanternX, lanternY, 11, 0, Math.PI * 2);
+    ctx.arc(lanternX, lanternY, 13, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.beginPath();
-    ctx.arc(lanternX, lanternY, 2.6, 0, Math.PI * 2);
+    ctx.arc(lanternX, lanternY, 2.7, 0, Math.PI * 2);
     ctx.fillStyle = "#e0f2fe";
     ctx.fill();
 
-    // Head peek under mushroom cap + glowing cyan eyes
+    // Head peek under mushroom cap + 2D directional glowing cyan eyes
     ctx.fillStyle = "#061511";
     ctx.beginPath();
     ctx.arc(0, -18.5, 5.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle idle eye-blink every ~4 seconds
     const blinkPhase = idleTime % 4.2;
     const isBlinking = runBlend < 0.2 && blinkPhase > 4.02;
+    const eyeShiftX = smoothDirX * 2.2;
+    const eyeShiftY = -18.2 + smoothDirY * 1.1;
+
     if (!isBlinking) {
-      const eyeOffsetX = facing * 1.8;
       ctx.fillStyle = PALETTE.cyanBright;
       ctx.beginPath();
-      ctx.arc(eyeOffsetX - 1.7, -18.2, 1.25, 0, Math.PI * 2);
-      ctx.arc(eyeOffsetX + 1.9, -18.2, 1.25, 0, Math.PI * 2);
+      ctx.arc(eyeShiftX - 1.7, eyeShiftY, 1.25, 0, Math.PI * 2);
+      ctx.arc(eyeShiftX + 1.9, eyeShiftY, 1.25, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(eyeOffsetX - 1.5, -18.5, 0.55, 0, Math.PI * 2);
-      ctx.arc(eyeOffsetX + 2.1, -18.5, 0.55, 0, Math.PI * 2);
+      ctx.arc(eyeShiftX - 1.5, eyeShiftY - 0.3, 0.55, 0, Math.PI * 2);
+      ctx.arc(eyeShiftX + 2.1, eyeShiftY - 0.3, 0.55, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      const eyeOffsetX = facing * 1.8;
       ctx.strokeStyle = PALETTE.cyanBright;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(eyeOffsetX - 2.6, -18.2);
-      ctx.lineTo(eyeOffsetX - 0.8, -18.2);
-      ctx.moveTo(eyeOffsetX + 1, -18.2);
-      ctx.lineTo(eyeOffsetX + 2.8, -18.2);
+      ctx.moveTo(eyeShiftX - 2.6, eyeShiftY);
+      ctx.lineTo(eyeShiftX - 0.8, eyeShiftY);
+      ctx.moveTo(eyeShiftX + 1, eyeShiftY);
+      ctx.lineTo(eyeShiftX + 2.8, eyeShiftY);
       ctx.stroke();
     }
 
-    // 7. Fantasy Bioluminescent Mushroom Cap Hat
+    // 7. Fantasy Bioluminescent Mushroom Cap Hat with secondary bounce lag
     ctx.save();
-    ctx.translate(0, -21.5);
+    ctx.translate(0, -21.5 + capLagY);
     ctx.rotate(capTilt);
     ctx.scale(1 + idleBreath, 1 - idleBreath * 0.6);
 
-    // Outer cap luminescence
-    const capHalo = ctx.createRadialGradient(0, -4, 3, 0, -4, 21);
-    capHalo.addColorStop(0, "rgba(74, 222, 128, 0.28)");
-    capHalo.addColorStop(0.55, "rgba(34, 211, 238, 0.16)");
+    const capHalo = ctx.createRadialGradient(0, -4, 3, 0, -4, 24);
+    capHalo.addColorStop(0, "rgba(74, 222, 128, 0.36)");
+    capHalo.addColorStop(0.55, "rgba(34, 211, 238, 0.22)");
     capHalo.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = capHalo;
     ctx.beginPath();
-    ctx.arc(0, -4, 21, 0, Math.PI * 2);
+    ctx.arc(0, -4, 24, 0, Math.PI * 2);
     ctx.fill();
 
-    // Underside glowing gill bowl
     ctx.fillStyle = "#082923";
     ctx.beginPath();
     ctx.ellipse(0, 1.5, 13.5, 4.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Dome of the fantasy mushroom cap
     const capGrad = ctx.createLinearGradient(0, -14, 0, 3);
     capGrad.addColorStop(0, "#2dd4bf");
     capGrad.addColorStop(0.45, "#0f766e");
@@ -2667,7 +2748,7 @@ const CanvasRenderer = {
 
     ctx.fillStyle = capGrad;
     ctx.strokeStyle = PALETTE.cyanBright;
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.45;
     ctx.beginPath();
     ctx.moveTo(-14, 1.5);
     ctx.bezierCurveTo(-15, -9, -7, -14.5, 0, -14.5);
@@ -2677,7 +2758,6 @@ const CanvasRenderer = {
     ctx.fill();
     ctx.stroke();
 
-    // Glowing cap spots (emerald & cyan)
     const capPulse = 0.72 + 0.28 * Math.sin(elapsed * 3.5);
     ctx.globalAlpha = capPulse;
     const spots = [
@@ -3649,29 +3729,80 @@ const GameEngine = {
     const targetBlend = isRunning ? Math.min(1, player.speed / (player.maxSpeed * 0.7)) : 0;
     player.runBlend += (targetBlend - player.runBlend) * (1 - Math.exp(-10 * deltaTime));
 
+    // Smoothly interpolate facing & 2D movement direction vectors for visual expression
+    const dirBlend = 1 - Math.exp(-14 * deltaTime);
+    player.smoothFacing += (player.facing - player.smoothFacing) * dirBlend;
+
+    let targetDirX = player.facing;
+    let targetDirY = 0;
+    if (player.speed > 6) {
+      targetDirX = player.vx / player.speed;
+      targetDirY = player.vy / player.speed;
+    }
+    player.smoothDirX += (targetDirX - player.smoothDirX) * dirBlend;
+    player.smoothDirY += (targetDirY - player.smoothDirY) * dirBlend;
+
     if (isRunning) {
       player.runCycle =
         (player.runCycle + deltaTime * (7.5 + (player.speed / player.maxSpeed) * 5.5)) %
         (Math.PI * 2);
+
+      // Trigger footstep ring & walking spore dust whenever a stride crosses plant phase
+      const strideSin = Math.sin(player.runCycle);
+      const strideSign = strideSin >= 0 ? 1 : -1;
+      if (player.prevStrideSign !== 0 && strideSign !== player.prevStrideSign) {
+        const ringSlot =
+          player.footstepRings.find((r) => !r.active) || player.footstepRings[0];
+        ringSlot.active = true;
+        ringSlot.x = player.x;
+        ringSlot.y = player.y;
+        ringSlot.radius = 2.5;
+        ringSlot.alpha = 0.85;
+
+        for (let k = 0; k < 2; k++) {
+          const moteSlot =
+            player.trailParticles.find((m) => !m.active) || player.trailParticles[0];
+          moteSlot.active = true;
+          moteSlot.x = player.x - player.smoothDirX * 3 + (k === 0 ? -2 : 2);
+          moteSlot.y = player.y - 1;
+          moteSlot.vx = -player.smoothDirX * 14 + (k === 0 ? -6 : 6);
+          moteSlot.vy = -10 - player.smoothDirY * 8;
+          moteSlot.radius = 1.5 + k * 0.4;
+          moteSlot.life = 0.55;
+          moteSlot.maxLife = 0.55;
+        }
+      }
+      player.prevStrideSign = strideSign;
     } else {
       player.idleTime += deltaTime;
+      player.prevStrideSign = 0;
     }
 
-    // Emit & update glowing spore trail motes while running
+    // Emit glowing walking spore trail motes opposite movement direction
     if (isRunning) {
       player.trailSpawnTimer += deltaTime;
-      if (player.trailSpawnTimer >= 0.085) {
+      if (player.trailSpawnTimer >= 0.075) {
         player.trailSpawnTimer = 0;
         const slot =
           player.trailParticles.find((m) => !m.active) || player.trailParticles[0];
         slot.active = true;
-        slot.x = player.x - player.facing * 6;
-        slot.y = player.y - 4;
-        slot.vx = -player.facing * 12;
-        slot.vy = -14;
+        slot.x = player.x - player.smoothDirX * 6;
+        slot.y = player.y - 5 - player.smoothDirY * 3;
+        slot.vx = -player.smoothDirX * 15;
+        slot.vy = -12 - player.smoothDirY * 10;
         slot.radius = 1.6 + (gameState.loop.frameCount % 3) * 0.4;
-        slot.life = 0.65;
-        slot.maxLife = 0.65;
+        slot.life = 0.7;
+        slot.maxLife = 0.7;
+      }
+    }
+
+    for (const ring of player.footstepRings) {
+      if (!ring.active) continue;
+      ring.radius += deltaTime * 22;
+      ring.alpha -= deltaTime * 2.2;
+      if (ring.alpha <= 0) {
+        ring.active = false;
+        ring.alpha = 0;
       }
     }
 
