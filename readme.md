@@ -1,6 +1,6 @@
 # Hyphae Network Clepsydra
 
-**Phase 26 — Level 2 Gameplay**
+**Phase 27 — Level 3: Amber Spore Forest**
 
 A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal grove.
 
@@ -8,7 +8,7 @@ A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal g
 
 - `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, Track View dock (`LEVEL`, `ALIGNED`, `SCORE`, `TIMER`, `DRIP TIMING`, `Restart`), menu/selection/instruction screens, and the Victory / Progression summary screen (`Continue to Level 2`).
 - `style.css` — Dark green, brown, and cyan subterranean fungal theme with glowing borders, smooth button hover animations, locked-sector styling, victory animations, and responsive `1000:600` layout scaling.
-- `main.js` — `GameEngine` and `CanvasRenderer` running both Sector 01 (`Spore Hollow` tutorial grove) and Sector 02 (`Crystal Siphon Raceway`): modular level blueprints, glowing crystal underground cavern backdrop & spires, twin-crest racing pathways, 3 interactive water siphons, timed gate challenges (`+175` fast-pass bonus), patrolling moving crystal obstacles, cycling barriers & dormant spore dead-ends, Finish Portal completion detection, celebratory victory animation, and progression unlocking.
+- `main.js` — `GameEngine` and `CanvasRenderer` running Sector 01 (`Spore Hollow`), Sector 02 (`Crystal Siphon Raceway`), and Sector 03 (`Amber Spore Forest`): modular level blueprints, dark amber fungal forest backdrop & glowing orange mushrooms, multi-branching racing pathways, cycling dormant spore obstacles, patrolling moving spore hazards, timed gate challenges, timed vessel alignment locks, Finish Portal victory detection, and progression unlocking.
 - `readme.md` — Project overview, structure, and status.
 
 ## Running Locally
@@ -36,3 +36,4 @@ npx serve .
 - [x] Level 1 dead-end spurs (`DE1`–`DE3`), cycling dormant spore obstacles (`dormant -> warning -> blooming`), amber/coral warning telegraphs & proximity alerts, and beginner-friendly player collision separation
 - [x] Level 1 completion & progression: victory shockwave & spore burst animation, Final Score & Best Score display, strict Level 2 unlock only upon Level 1 completion, and `Continue to Level 2` progression button
 - [x] Level 2 (`Crystal Siphon Raceway`): glowing crystal underground cavern environment, new twin-crest racing pathways (`R1`–`R6`, `X1`–`X5`), 3 clickable crystal water siphons, timed gate challenges (`+175` rush bonus), moving crystal drone obstacles, adept-tier difficulty scaling, and full playable victory unlocking Sector 03
+- [x] Level 3 (`Amber Spore Forest`): dark amber fungal forest environment, glowing orange mushroom clusters, 7 branching racing pathways (`FB1`–`FB7`), 8 dormant spore obstacles (spurs & active branch forks), 5 patrolling moving spore hazards, faster Master-tier drip/alignment timing, and full playable progression victory

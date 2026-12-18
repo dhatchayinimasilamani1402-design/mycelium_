@@ -1,11 +1,10 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 25: Level 2 — Crystal Siphon Raceway
- * Implements Sector 02 (Crystal Siphon Raceway): glowing underground crystal
- * cavern environment, new twin-crest crystal racing pathways, 3 interactive water
- * siphons, timed gate challenges, moving crystal sentinel obstacles, and balanced
- * adept-tier difficulty progression from Level 1.
+ * Hyphae Network Clepsydra — Phase 27: Level 3 — Amber Spore Forest
+ * Implements Sector 03 (Amber Spore Forest): dark amber fungal forest environment,
+ * glowing orange mushroom clusters, branching racing pathways, dormant spore
+ * obstacles, moving spore hazards, and Master-tier difficulty above Level 2.
  */
 
 const GAME_CONFIG = {
@@ -133,25 +132,26 @@ const LEVELS = [
   {
     id: 3,
     code: "SECTOR 03",
-    name: "Abyssal Clepsydra",
-    theme: "crystal-cavern",
+    name: "Amber Spore Forest",
+    theme: "amber-forest",
     isTutorial: false,
     difficulty: "Master",
-    clepsydraFlow: "Rapid Surge",
-    baseDuration: 90,
-    ambientTint: "rgba(56, 189, 248, 0.07)",
-    siphonSpeed: 0.36,
-    dripSpeedFactor: 1.5,
+    clepsydraFlow: "Turbulent Amber Surge",
+    baseDuration: 62,
+    ambientTint: "rgba(249, 115, 22, 0.1)",
+    siphonSpeed: 0.38,
+    dripSpeedFactor: 1.55,
     vesselFillRate: 0.16,
-    matchTolerance: 0.04,
+    matchTolerance: 0.042,
     obstacleRadius: 8,
-    obstacleBounce: 0.52,
+    obstacleBounce: 0.56,
     timedGateChallenges: true,
     timedVesselAlignment: true,
-    alignLockDuration: 15.0,
-    barrierCycleScale: 1.28,
-    completionBonus: 450,
-    timeBonusRate: 14,
+    alignLockDuration: 13.5,
+    barrierCycleScale: 1.32,
+    sporeCycleScale: 0.65,
+    completionBonus: 500,
+    timeBonusRate: 15,
   },
 ];
 
@@ -806,6 +806,362 @@ const LEVEL2_EXPLORER_TOUR = [
   { segmentId: "R5", dir: 1, pauseAtEnd: 1.1 },
 ];
 
+/**
+ * Sector 03 (Amber Spore Forest): dark amber fungal forest, glowing orange mushrooms,
+ * extensive branching racing pathways, dormant spore obstacles, and moving spore hazards.
+ */
+const LEVEL3_DEAD_END_NODES = [
+  { id: "DA", x: 240, y: 86, radius: 15, color: PALETTE.collisionAmber, phase: 0.6, isDeadEnd: true },
+  { id: "DB", x: 756, y: 86, radius: 15, color: PALETTE.collisionAmber, phase: 1.8, isDeadEnd: true },
+  { id: "DC", x: 894, y: 434, radius: 15, color: PALETTE.collisionAmber, phase: 2.7, isDeadEnd: true },
+];
+
+const LEVEL3_NODES = [
+  { id: "D", x: 146, y: 344, radius: 19, color: "#fb923c", phase: 0.3 },
+  { id: "A", x: 176, y: 154, radius: 19, color: "#fbbf24", phase: 1.0 },
+  { id: "M", x: 498, y: 108, radius: 20, color: "#fdba74", phase: 1.6 },
+  { id: "B", x: 820, y: 154, radius: 19, color: "#fbbf24", phase: 2.2 },
+  { id: "C", x: 850, y: 344, radius: 19, color: "#fb923c", phase: 2.9 },
+  { id: "FL", x: 324, y: 244, radius: 16, color: "#f97316", phase: 0.9 },
+  { id: "FR", x: 672, y: 244, radius: 16, color: "#f97316", phase: 2.1 },
+  { id: "E", x: 498, y: 256, radius: 22, color: "#fbbf24", phase: 0.5 },
+  { id: "G", x: 498, y: 410, radius: 0, color: PALETTE.cyanBright, phase: 0 },
+  ...LEVEL3_DEAD_END_NODES,
+];
+
+const LEVEL3_MAIN_SEGMENTS = [
+  { id: "F1", from: "D", to: "A", startX: 146, startY: 344, cp1X: 86, cp1Y: 274, cp2X: 102, cp2Y: 196, endX: 176, endY: 154, tone: "orange", width: 30 },
+  { id: "F2", from: "A", to: "M", startX: 176, startY: 154, cp1X: 276, cp1Y: 94, cp2X: 388, cp2Y: 86, endX: 498, endY: 108, tone: "amber-trail", width: 30 },
+  { id: "F3", from: "M", to: "B", startX: 498, startY: 108, cp1X: 608, cp1Y: 86, cp2X: 720, cp2Y: 94, endX: 820, endY: 154, tone: "orange", width: 30 },
+  { id: "F4", from: "B", to: "C", startX: 820, startY: 154, cp1X: 894, cp1Y: 196, cp2X: 908, cp2Y: 274, endX: 850, endY: 344, tone: "amber-trail", width: 30 },
+  { id: "F5", from: "C", to: "G", startX: 850, startY: 344, cp1X: 772, cp1Y: 418, cp2X: 632, cp2Y: 424, endX: 498, endY: 410, tone: "orange", width: 30 },
+  { id: "F6", from: "G", to: "D", startX: 498, startY: 410, cp1X: 364, cp1Y: 424, cp2X: 224, cp2Y: 418, endX: 146, endY: 344, tone: "amber-trail", width: 30 },
+];
+
+const LEVEL3_BRANCH_SEGMENTS = [
+  { id: "FB1", from: "A", to: "FL", startX: 176, startY: 154, cp1X: 224, cp1Y: 192, cp2X: 276, cp2Y: 222, endX: 324, endY: 244, tone: "amber-trail", width: 24 },
+  { id: "FB2", from: "FL", to: "E", startX: 324, startY: 244, cp1X: 382, cp1Y: 256, cp2X: 440, cp2Y: 262, endX: 498, endY: 256, tone: "orange", width: 24 },
+  { id: "FB3", from: "FL", to: "D", startX: 324, startY: 244, cp1X: 272, cp1Y: 288, cp2X: 208, cp2Y: 322, endX: 146, endY: 344, tone: "orange", width: 23 },
+  { id: "FB4", from: "B", to: "FR", startX: 820, startY: 154, cp1X: 772, cp1Y: 192, cp2X: 720, cp2Y: 222, endX: 672, endY: 244, tone: "amber-trail", width: 24 },
+  { id: "FB5", from: "FR", to: "E", startX: 672, startY: 244, cp1X: 614, cp1Y: 256, cp2X: 556, cp2Y: 262, endX: 498, endY: 256, tone: "orange", width: 24 },
+  { id: "FB6", from: "FR", to: "C", startX: 672, startY: 244, cp1X: 724, cp1Y: 288, cp2X: 788, cp2Y: 322, endX: 850, endY: 344, tone: "amber-trail", width: 23 },
+  { id: "FB7", from: "M", to: "E", startX: 498, startY: 108, cp1X: 482, cp1Y: 158, cp2X: 514, cp2Y: 208, endX: 498, endY: 256, tone: "orange", width: 22 },
+];
+
+const LEVEL3_DEAD_END_SEGMENTS = [
+  { id: "ADE1", from: "A", to: "DA", startX: 176, startY: 154, cp1X: 192, cp1Y: 112, cp2X: 214, cp2Y: 92, endX: 240, endY: 86, tone: "amber", width: 25, isDeadEnd: true },
+  { id: "ADE2", from: "B", to: "DB", startX: 820, startY: 154, cp1X: 804, cp1Y: 112, cp2X: 782, cp2Y: 92, endX: 756, endY: 86, tone: "amber", width: 25, isDeadEnd: true },
+  { id: "ADE3", from: "C", to: "DC", startX: 850, startY: 344, cp1X: 874, cp1Y: 374, cp2X: 890, cp2Y: 406, endX: 894, endY: 434, tone: "amber", width: 25, isDeadEnd: true },
+];
+
+const LEVEL3_SIPHON_SYSTEMS = [
+  {
+    id: "west-amber-siphon",
+    label: "WEST AMBER SIPHON",
+    linkedVessels: ["west-vessel", "north-vessel"],
+    funnel: { x: 102, y: 82, width: 34, height: 22 },
+    nozzle: { x: 54, y: 392 },
+    basin: { x: 54, y: 426, width: 46, height: 32 },
+    ceilingDropX: 102,
+    ceilingStartY: 50,
+    segments: [
+      { startX: 102, startY: 104, cp1X: 88, cp1Y: 136, cp2X: 38, cp2Y: 148, endX: 42, endY: 252 },
+      { startX: 42, startY: 252, cp1X: 46, cp1Y: 332, cp2X: 54, cp2Y: 356, endX: 54, endY: 392 },
+    ],
+    joint: { x: 42, y: 252 },
+  },
+  {
+    id: "canopy-amber-siphon",
+    label: "CANOPY AMBER SIPHON",
+    linkedVessels: ["north-vessel", "east-vessel"],
+    funnel: { x: 640, y: 122, width: 28, height: 16 },
+    nozzle: { x: 642, y: 162 },
+    basin: { x: 642, y: 176, width: 38, height: 24 },
+    ceilingDropX: 640,
+    ceilingStartY: 54,
+    segments: [
+      { startX: 640, startY: 138, cp1X: 660, cp1Y: 140, cp2X: 676, cp2Y: 144, endX: 674, endY: 150 },
+      { startX: 674, startY: 150, cp1X: 672, cp1Y: 156, cp2X: 652, cp2Y: 158, endX: 642, endY: 162 },
+    ],
+    joint: { x: 674, y: 150 },
+  },
+  {
+    id: "east-amber-siphon",
+    label: "EAST AMBER SIPHON",
+    linkedVessels: ["east-vessel", "gate-vessel"],
+    funnel: { x: 898, y: 82, width: 34, height: 22 },
+    nozzle: { x: 946, y: 392 },
+    basin: { x: 946, y: 426, width: 46, height: 32 },
+    ceilingDropX: 898,
+    ceilingStartY: 50,
+    segments: [
+      { startX: 898, startY: 104, cp1X: 912, cp1Y: 136, cp2X: 962, cp2Y: 148, endX: 958, endY: 252 },
+      { startX: 958, startY: 252, cp1X: 954, cp1Y: 332, cp2X: 946, cp2Y: 356, endX: 946, endY: 392 },
+    ],
+    joint: { x: 958, y: 252 },
+  },
+];
+
+const LEVEL3_VESSEL_LAYOUTS = [
+  {
+    id: "west-vessel",
+    label: "WEST",
+    x: 216,
+    y: 250,
+    width: 36,
+    height: 64,
+    initialFill: 0.22,
+    targetLevel: 0.68,
+    rateFactor: 1.08,
+    phase: 0.4,
+  },
+  {
+    id: "north-vessel",
+    label: "CANOPY",
+    x: 364,
+    y: 160,
+    width: 36,
+    height: 62,
+    initialFill: 0.5,
+    targetLevel: 0.76,
+    rateFactor: 1.14,
+    phase: 1.5,
+  },
+  {
+    id: "east-vessel",
+    label: "EAST",
+    x: 780,
+    y: 250,
+    width: 36,
+    height: 64,
+    initialFill: 0.8,
+    targetLevel: 0.52,
+    rateFactor: 1.2,
+    phase: 2.3,
+  },
+  {
+    id: "gate-vessel",
+    label: "GATE",
+    x: 498,
+    y: 344,
+    width: 36,
+    height: 64,
+    initialFill: 0.3,
+    targetLevel: 0.84,
+    rateFactor: 1.06,
+    phase: 0.9,
+  },
+];
+
+const LEVEL3_GATE_LAYOUTS = [
+  {
+    id: "west-gate",
+    label: "WEST CANOPY GATE",
+    linkedVesselId: "west-vessel",
+    segmentId: "F1",
+    t: 0.56,
+    alignOpenDuration: 6.2,
+    matchOpenDuration: 3.6,
+    timedBonusWindow: 3.8,
+    timedBonusPoints: 200,
+  },
+  {
+    id: "north-gate",
+    label: "AMBER CROWN GATE",
+    linkedVesselId: "north-vessel",
+    segmentId: "F2",
+    t: 0.64,
+    alignOpenDuration: 5.8,
+    matchOpenDuration: 3.4,
+    timedBonusWindow: 3.4,
+    timedBonusPoints: 225,
+  },
+  {
+    id: "amber-arch-gate",
+    label: "SUNDRIP ARCH GATE",
+    linkedVesselId: "east-vessel",
+    segmentId: "F3",
+    t: 0.6,
+    alignOpenDuration: 5.5,
+    matchOpenDuration: 3.2,
+    timedBonusWindow: 3.2,
+    timedBonusPoints: 250,
+  },
+  {
+    id: "east-gate",
+    label: "EAST ROOT GATE",
+    linkedVesselId: "east-vessel",
+    segmentId: "F4",
+    t: 0.44,
+    alignOpenDuration: 6.0,
+    matchOpenDuration: 3.5,
+    timedBonusWindow: 3.5,
+    timedBonusPoints: 200,
+  },
+  {
+    id: "branch-core-gate",
+    label: "SPORE HEART GATE",
+    linkedVesselId: "west-vessel",
+    segmentId: "FB2",
+    t: 0.5,
+    alignOpenDuration: 5.6,
+    matchOpenDuration: 3.3,
+    timedBonusWindow: 3.4,
+    timedBonusPoints: 225,
+  },
+  {
+    id: "south-gate",
+    label: "FOREST FINISH GATE",
+    linkedVesselId: "gate-vessel",
+    segmentId: "F5",
+    t: 0.48,
+    alignOpenDuration: 5.8,
+    matchOpenDuration: 3.4,
+    timedBonusWindow: 3.5,
+    timedBonusPoints: 225,
+  },
+];
+
+const LEVEL3_BARRIER_LAYOUTS = [
+  {
+    id: "barrier-nw",
+    label: "AMBER NW",
+    linkedVesselId: "north-vessel",
+    segmentId: "FB1",
+    t: 0.46,
+    initialColorIndex: 0,
+    activationDelay: 0.4,
+  },
+  {
+    id: "barrier-sw",
+    label: "AMBER SW",
+    linkedVesselId: "west-vessel",
+    segmentId: "FB3",
+    t: 0.5,
+    initialColorIndex: 1,
+    activationDelay: 0.7,
+  },
+  {
+    id: "barrier-ne",
+    label: "AMBER NE",
+    linkedVesselId: "east-vessel",
+    segmentId: "FB4",
+    t: 0.46,
+    initialColorIndex: 2,
+    activationDelay: 1.0,
+  },
+  {
+    id: "barrier-se",
+    label: "AMBER SE",
+    linkedVesselId: "gate-vessel",
+    segmentId: "FB6",
+    t: 0.5,
+    initialColorIndex: 0,
+    activationDelay: 1.3,
+  },
+];
+
+const LEVEL3_OBSTACLE_SPECS = [
+  { id: "l3-obs-f1", segmentId: "F1", t: 0.28, lateralOffset: 12.5, radius: 7.5, kind: "sporepod", isMoving: false },
+  { id: "l3-obs-f3", segmentId: "F3", t: 0.8, lateralOffset: -12.5, radius: 8, kind: "sporepod", isMoving: false },
+  { id: "l3-obs-f5", segmentId: "F5", t: 0.72, lateralOffset: -12.5, radius: 8, kind: "sporepod", isMoving: false },
+  { id: "l3-obs-f6", segmentId: "F6", t: 0.34, lateralOffset: 12.5, radius: 8, kind: "sporepod", isMoving: false },
+  { id: "l3-hazard-f2", segmentId: "F2", t: 0.34, tMin: 0.16, tMax: 0.48, speedT: 0.28, lateralAmp: 8.5, lateralFreq: 2.5, radius: 9, kind: "spore-hazard", isMoving: true },
+  { id: "l3-hazard-f3", segmentId: "F3", t: 0.3, tMin: 0.14, tMax: 0.44, speedT: 0.3, lateralAmp: 8.5, lateralFreq: 2.7, radius: 9, kind: "spore-hazard", isMoving: true },
+  { id: "l3-hazard-f4", segmentId: "F4", t: 0.72, tMin: 0.56, tMax: 0.86, speedT: 0.26, lateralAmp: 8, lateralFreq: 2.2, radius: 9, kind: "spore-hazard", isMoving: true },
+  { id: "l3-hazard-fb5", segmentId: "FB5", t: 0.5, tMin: 0.22, tMax: 0.78, speedT: 0.32, lateralAmp: 6, lateralFreq: 2.8, radius: 8.5, kind: "spore-hazard", isMoving: true },
+  { id: "l3-hazard-fb7", segmentId: "FB7", t: 0.5, tMin: 0.2, tMax: 0.8, speedT: 0.34, lateralAmp: 6, lateralFreq: 3.0, radius: 8.5, kind: "spore-hazard", isMoving: true },
+];
+
+const LEVEL3_DORMANT_SPORE_SPECS = [
+  { id: "l3-spore-de1-mid", segmentId: "ADE1", t: 0.54, kind: "cycling", initialPhase: "warning", baseRadius: 7.0, bloomRadius: 12.0 },
+  { id: "l3-spore-de1-cap", segmentId: "ADE1", t: 0.96, kind: "deadend-cap", initialPhase: "dormant", baseRadius: 9.0, bloomRadius: 12.0 },
+  { id: "l3-spore-de2-mid", segmentId: "ADE2", t: 0.54, kind: "cycling", initialPhase: "dormant", baseRadius: 7.0, bloomRadius: 12.0 },
+  { id: "l3-spore-de2-cap", segmentId: "ADE2", t: 0.96, kind: "deadend-cap", initialPhase: "dormant", baseRadius: 9.0, bloomRadius: 12.0 },
+  { id: "l3-spore-de3-mid", segmentId: "ADE3", t: 0.54, kind: "cycling", initialPhase: "warning", baseRadius: 7.0, bloomRadius: 12.0 },
+  { id: "l3-spore-de3-cap", segmentId: "ADE3", t: 0.96, kind: "deadend-cap", initialPhase: "dormant", baseRadius: 9.0, bloomRadius: 12.0 },
+  { id: "l3-spore-fb1", segmentId: "FB1", t: 0.78, kind: "cycling", initialPhase: "dormant", baseRadius: 6.8, bloomRadius: 11.4 },
+  { id: "l3-spore-fb4", segmentId: "FB4", t: 0.78, kind: "cycling", initialPhase: "warning", baseRadius: 6.8, bloomRadius: 11.4 },
+];
+
+const LEVEL3_AMBER_TREES = [
+  { x: 64, baseY: 518, height: 224, trunkWidth: 25, lean: 14, capW: 146, capH: 52, accent: "#f97316", secondary: "#fbbf24" },
+  { x: 936, baseY: 518, height: 226, trunkWidth: 25, lean: -14, capW: 148, capH: 54, accent: "#fb923c", secondary: "#fbbf24" },
+  { x: 288, baseY: 312, height: 98, trunkWidth: 15, lean: -8, capW: 90, capH: 34, accent: "#f97316", secondary: "#fdba74" },
+  { x: 710, baseY: 312, height: 98, trunkWidth: 15, lean: 8, capW: 90, capH: 34, accent: "#fb923c", secondary: "#fbbf24" },
+];
+
+const LEVEL3_ORANGE_MUSHROOMS = [
+  {
+    x: 116,
+    y: 472,
+    items: [
+      { dx: 0, dy: 0, h: 38, w: 30, bend: 4, color: "#f97316", glow: "rgba(249, 115, 22, 0.34)" },
+      { dx: -20, dy: 5, h: 26, w: 22, bend: -5, color: "#fb923c", glow: "rgba(251, 146, 60, 0.28)" },
+      { dx: 18, dy: 6, h: 20, w: 17, bend: 6, color: "#fbbf24", glow: "rgba(251, 191, 36, 0.26)" },
+    ],
+  },
+  {
+    x: 422,
+    y: 194,
+    items: [
+      { dx: 0, dy: 0, h: 26, w: 22, bend: -4, color: "#fb923c", glow: "rgba(249, 115, 22, 0.3)" },
+      { dx: 17, dy: 4, h: 19, w: 16, bend: 4, color: "#fbbf24", glow: "rgba(251, 191, 36, 0.26)" },
+    ],
+  },
+  {
+    x: 578,
+    y: 356,
+    items: [
+      { dx: 0, dy: 0, h: 26, w: 22, bend: 4, color: "#f97316", glow: "rgba(249, 115, 22, 0.3)" },
+      { dx: -17, dy: 4, h: 19, w: 16, bend: -4, color: "#fb923c", glow: "rgba(251, 146, 60, 0.26)" },
+    ],
+  },
+  {
+    x: 882,
+    y: 472,
+    items: [
+      { dx: 0, dy: 0, h: 38, w: 30, bend: -4, color: "#f97316", glow: "rgba(249, 115, 22, 0.34)" },
+      { dx: 20, dy: 5, h: 26, w: 22, bend: 5, color: "#fb923c", glow: "rgba(251, 146, 60, 0.28)" },
+      { dx: -18, dy: 6, h: 20, w: 17, bend: -6, color: "#fbbf24", glow: "rgba(251, 191, 36, 0.26)" },
+    ],
+  },
+  {
+    x: 244,
+    y: 444,
+    items: [
+      { dx: 0, dy: 0, h: 28, w: 23, bend: -3, color: "#fb923c", glow: "rgba(249, 115, 22, 0.28)" },
+      { dx: 15, dy: 4, h: 19, w: 15, bend: 4, color: "#f97316", glow: "rgba(249, 115, 22, 0.24)" },
+    ],
+  },
+  {
+    x: 754,
+    y: 444,
+    items: [
+      { dx: 0, dy: 0, h: 28, w: 23, bend: 3, color: "#f97316", glow: "rgba(249, 115, 22, 0.28)" },
+      { dx: -15, dy: 4, h: 19, w: 15, bend: -4, color: "#fbbf24", glow: "rgba(251, 191, 36, 0.24)" },
+    ],
+  },
+];
+
+const LEVEL3_GLOW_ANCHORS = [
+  { x: 54, y: 422, radius: 78, color: "rgba(249, 115, 22, 0.2)", phase: 0.4 },
+  { x: 946, y: 422, radius: 78, color: "rgba(251, 146, 60, 0.2)", phase: 1.5 },
+  { x: 324, y: 244, radius: 66, color: "rgba(251, 191, 36, 0.16)", phase: 2.0 },
+  { x: 672, y: 244, radius: 66, color: "rgba(249, 115, 22, 0.16)", phase: 0.9 },
+  { x: 498, y: 256, radius: 108, color: "rgba(249, 115, 22, 0.16)", phase: 1.7 },
+];
+
+const LEVEL3_EXPLORER_TOUR = [
+  { segmentId: "F6", dir: 1, pauseAtEnd: 0.6 },
+  { segmentId: "F1", dir: 1, pauseAtEnd: 0.5 },
+  { segmentId: "FB1", dir: 1, pauseAtEnd: 0.4 },
+  { segmentId: "FB2", dir: 1, pauseAtEnd: 0.8 },
+  { segmentId: "FB5", dir: -1, pauseAtEnd: 0.4 },
+  { segmentId: "FB6", dir: 1, pauseAtEnd: 0.5 },
+  { segmentId: "F5", dir: 1, pauseAtEnd: 1.0 },
+];
+
 function getCubicBezierPoint(curve, t) {
   const u = 1 - t;
   const tt = t * t;
@@ -1321,8 +1677,30 @@ const LEVEL_BLUEPRINTS = {
     finishX: 498,
     finishY: 410,
   }),
+  3: compileLevelBlueprint({
+    id: 3,
+    theme: "amber-forest",
+    nodes: LEVEL3_NODES,
+    mainSegments: LEVEL3_MAIN_SEGMENTS,
+    branchSegments: LEVEL3_BRANCH_SEGMENTS,
+    deadEndSegments: LEVEL3_DEAD_END_SEGMENTS,
+    deadEndNodes: LEVEL3_DEAD_END_NODES,
+    siphonSystems: LEVEL3_SIPHON_SYSTEMS,
+    vesselLayouts: LEVEL3_VESSEL_LAYOUTS,
+    gateLayouts: LEVEL3_GATE_LAYOUTS,
+    barrierLayouts: LEVEL3_BARRIER_LAYOUTS,
+    obstacleSpecs: LEVEL3_OBSTACLE_SPECS,
+    dormantSporeSpecs: LEVEL3_DORMANT_SPORE_SPECS,
+    glowAnchors: LEVEL3_GLOW_ANCHORS,
+    crystalClusters: [],
+    amberTrees: LEVEL3_AMBER_TREES,
+    orangeMushrooms: LEVEL3_ORANGE_MUSHROOMS,
+    explorerTour: LEVEL3_EXPLORER_TOUR,
+    startSegmentId: "F6",
+    finishX: 498,
+    finishY: 410,
+  }),
 };
-LEVEL_BLUEPRINTS[3] = LEVEL_BLUEPRINTS[2];
 
 let activeBlueprintLevelId = 1;
 
@@ -1991,12 +2369,18 @@ const CanvasRenderer = {
 
   drawCavernBackdrop(bctx, width, height, bp = LEVEL_BLUEPRINTS[1]) {
     const isCrystal = bp.theme === "crystal-cavern";
+    const isAmberForest = bp.theme === "amber-forest";
     const skyGrad = bctx.createLinearGradient(0, 0, 0, height);
     if (isCrystal) {
       skyGrad.addColorStop(0, "#030714");
       skyGrad.addColorStop(0.38, "#07152b");
       skyGrad.addColorStop(0.76, "#061b2f");
       skyGrad.addColorStop(1, "#030917");
+    } else if (isAmberForest) {
+      skyGrad.addColorStop(0, "#080301");
+      skyGrad.addColorStop(0.36, "#160903");
+      skyGrad.addColorStop(0.76, "#210e04");
+      skyGrad.addColorStop(1, "#0c0502");
     } else {
       skyGrad.addColorStop(0, PALETTE.cavernTop);
       skyGrad.addColorStop(0.36, PALETTE.cavernMid);
@@ -2018,6 +2402,10 @@ const CanvasRenderer = {
       groveMist.addColorStop(0, "rgba(34, 211, 238, 0.14)");
       groveMist.addColorStop(0.55, "rgba(99, 102, 241, 0.09)");
       groveMist.addColorStop(1, "rgba(0, 0, 0, 0)");
+    } else if (isAmberForest) {
+      groveMist.addColorStop(0, "rgba(249, 115, 22, 0.14)");
+      groveMist.addColorStop(0.55, "rgba(217, 119, 6, 0.09)");
+      groveMist.addColorStop(1, "rgba(0, 0, 0, 0)");
     } else {
       groveMist.addColorStop(0, "rgba(34, 211, 238, 0.09)");
       groveMist.addColorStop(0.5, "rgba(16, 185, 129, 0.07)");
@@ -2027,7 +2415,7 @@ const CanvasRenderer = {
     bctx.fillRect(0, 0, width, height);
 
     bctx.save();
-    bctx.fillStyle = isCrystal ? "#050d1e" : PALETTE.earthDark;
+    bctx.fillStyle = isCrystal ? "#050d1e" : isAmberForest ? "#130702" : PALETTE.earthDark;
     bctx.beginPath();
     bctx.moveTo(0, 0);
     bctx.lineTo(width, 0);
@@ -2037,7 +2425,11 @@ const CanvasRenderer = {
     bctx.closePath();
     bctx.fill();
 
-    bctx.strokeStyle = isCrystal ? "rgba(103, 232, 249, 0.08)" : "rgba(52, 211, 153, 0.045)";
+    bctx.strokeStyle = isCrystal
+      ? "rgba(103, 232, 249, 0.08)"
+      : isAmberForest
+        ? "rgba(251, 146, 60, 0.08)"
+        : "rgba(52, 211, 153, 0.045)";
     bctx.lineWidth = 1.2;
     for (let y = 128; y < 410; y += 68) {
       bctx.beginPath();
@@ -2045,6 +2437,91 @@ const CanvasRenderer = {
       bctx.bezierCurveTo(width * 0.3, y - 12, width * 0.7, y + 10, width, y - 6);
       bctx.stroke();
     }
+    bctx.restore();
+  },
+
+  drawAmberForestEnvironment(bctx, width, height, bp) {
+    bctx.save();
+
+    // Distant dark amber fungal canopy silhouettes
+    const distantTrees = [
+      { x: 256, topY: 164, w: 72, stemW: 10 },
+      { x: 498, topY: 142, w: 86, stemW: 12 },
+      { x: 742, topY: 164, w: 72, stemW: 10 },
+    ];
+    for (const dt of distantTrees) {
+      bctx.fillStyle = "rgba(38, 16, 6, 0.78)";
+      bctx.fillRect(dt.x - dt.stemW / 2, dt.topY + 10, dt.stemW, 138);
+
+      bctx.fillStyle = "rgba(68, 26, 8, 0.82)";
+      bctx.beginPath();
+      bctx.ellipse(dt.x, dt.topY + 12, dt.w / 2, 19, 0, Math.PI, 0);
+      bctx.closePath();
+      bctx.fill();
+
+      bctx.strokeStyle = "rgba(249, 115, 22, 0.35)";
+      bctx.lineWidth = 1.2;
+      bctx.stroke();
+    }
+
+    // Gnarled forest ceiling roots & amber sap veins
+    const ceilingRoots = [
+      { sx: 62, sy: 0, c1x: 86, c1y: 56, c2x: 44, c2y: 96, ex: 72, ey: 148, w: 8.5 },
+      { sx: 212, sy: 0, c1x: 198, c1y: 42, c2x: 230, c2y: 74, ex: 216, ey: 110, w: 5.5 },
+      { sx: 786, sy: 0, c1x: 800, c1y: 42, c2x: 766, c2y: 76, ex: 782, ey: 110, w: 5.5 },
+      { sx: 938, sy: 0, c1x: 916, c1y: 56, c2x: 954, c2y: 98, ex: 926, ey: 150, w: 8.5 },
+    ];
+    for (const root of ceilingRoots) {
+      bctx.beginPath();
+      bctx.moveTo(root.sx, root.sy);
+      bctx.bezierCurveTo(root.c1x, root.c1y, root.c2x, root.c2y, root.ex, root.ey);
+      bctx.strokeStyle = "#2b1307";
+      bctx.lineWidth = root.w;
+      bctx.lineCap = "round";
+      bctx.stroke();
+    }
+
+    // Deep umber & burnt-orange fungal forest banks
+    bctx.fillStyle = "#190b04";
+    bctx.beginPath();
+    bctx.moveTo(0, 428);
+    bctx.quadraticCurveTo(250, 390, 500, 412);
+    bctx.quadraticCurveTo(750, 390, width, 428);
+    bctx.lineTo(width, height);
+    bctx.lineTo(0, height);
+    bctx.closePath();
+    bctx.fill();
+
+    const bankGrad = bctx.createLinearGradient(0, 446, 0, height);
+    bankGrad.addColorStop(0, "#2f1608");
+    bankGrad.addColorStop(1, "#120703");
+    bctx.fillStyle = bankGrad;
+    bctx.beginPath();
+    bctx.moveTo(0, 456);
+    bctx.bezierCurveTo(190, 434, 340, 468, 500, 474);
+    bctx.bezierCurveTo(660, 468, 810, 434, width, 456);
+    bctx.lineTo(width, height);
+    bctx.lineTo(0, height);
+    bctx.closePath();
+    bctx.fill();
+
+    bctx.strokeStyle = "#f97316";
+    bctx.lineWidth = 3.2;
+    bctx.beginPath();
+    bctx.moveTo(0, 456);
+    bctx.bezierCurveTo(190, 434, 340, 468, 500, 474);
+    bctx.bezierCurveTo(660, 468, 810, 434, width, 456);
+    bctx.stroke();
+
+    for (const sys of bp.siphonSystems) {
+      bctx.strokeStyle = "rgba(251, 146, 60, 0.32)";
+      bctx.lineWidth = 1.8;
+      bctx.beginPath();
+      bctx.moveTo(sys.ceilingDropX - 24, 0);
+      bctx.quadraticCurveTo(sys.ceilingDropX - 8, 28, sys.ceilingDropX, sys.ceilingStartY);
+      bctx.stroke();
+    }
+
     bctx.restore();
   },
 
@@ -2314,6 +2791,7 @@ const CanvasRenderer = {
 
   drawHyphaeNetworkPathways(bctx, bp = LEVEL_BLUEPRINTS[1]) {
     const isCrystal = bp.theme === "crystal-cavern";
+    const isAmberForest = bp.theme === "amber-forest";
     const segments = bp.allSegments;
     const nodes = bp.nodes;
     bctx.save();
@@ -2322,11 +2800,11 @@ const CanvasRenderer = {
 
     for (const seg of segments) {
       traceCurve(bctx, seg);
-      bctx.strokeStyle = isCrystal ? "#0a1c34" : PALETTE.earthMid;
+      bctx.strokeStyle = isCrystal ? "#0a1c34" : isAmberForest ? "#2d1407" : PALETTE.earthMid;
       bctx.lineWidth = seg.width + 24;
       bctx.stroke();
 
-      bctx.strokeStyle = isCrystal ? "#102d4d" : PALETTE.mossMid;
+      bctx.strokeStyle = isCrystal ? "#102d4d" : isAmberForest ? "#472009" : PALETTE.mossMid;
       bctx.lineWidth = seg.width + 16;
       bctx.stroke();
     }
@@ -2335,11 +2813,15 @@ const CanvasRenderer = {
       traceCurve(bctx, seg);
       bctx.strokeStyle = seg.isDeadEnd
         ? "rgba(245, 158, 11, 0.16)"
-        : seg.tone === "crystal"
-          ? "rgba(129, 140, 248, 0.2)"
-          : seg.tone === "cyan"
-            ? "rgba(34, 211, 238, 0.18)"
-            : "rgba(74, 222, 128, 0.16)";
+        : seg.tone === "orange"
+          ? "rgba(249, 115, 22, 0.2)"
+          : seg.tone === "amber-trail"
+            ? "rgba(251, 191, 36, 0.18)"
+            : seg.tone === "crystal"
+              ? "rgba(129, 140, 248, 0.2)"
+              : seg.tone === "cyan"
+                ? "rgba(34, 211, 238, 0.18)"
+                : "rgba(74, 222, 128, 0.16)";
       bctx.lineWidth = seg.width + 12;
       bctx.stroke();
     }
@@ -2348,18 +2830,22 @@ const CanvasRenderer = {
       traceCurve(bctx, seg);
       bctx.strokeStyle = seg.isDeadEnd
         ? "rgba(245, 158, 11, 0.62)"
-        : seg.tone === "crystal"
-          ? "rgba(129, 140, 248, 0.84)"
-          : seg.tone === "cyan"
-            ? "rgba(34, 211, 238, 0.82)"
-            : "rgba(74, 222, 128, 0.8)";
+        : seg.tone === "orange"
+          ? "rgba(249, 115, 22, 0.86)"
+          : seg.tone === "amber-trail"
+            ? "rgba(251, 191, 36, 0.82)"
+            : seg.tone === "crystal"
+              ? "rgba(129, 140, 248, 0.84)"
+              : seg.tone === "cyan"
+                ? "rgba(34, 211, 238, 0.82)"
+                : "rgba(74, 222, 128, 0.8)";
       bctx.lineWidth = seg.width + 5;
       bctx.stroke();
     }
 
     for (const seg of segments) {
       traceCurve(bctx, seg);
-      bctx.strokeStyle = isCrystal ? "#061124" : PALETTE.roadbedDark;
+      bctx.strokeStyle = isCrystal ? "#061124" : isAmberForest ? "#190a04" : PALETTE.roadbedDark;
       bctx.lineWidth = seg.width - 2;
       bctx.stroke();
     }
@@ -2371,22 +2857,30 @@ const CanvasRenderer = {
       bctx.setLineDash(seg.isDeadEnd ? [10, 8] : [22, 10, 8, 12]);
       bctx.strokeStyle = seg.isDeadEnd
         ? "rgba(251, 191, 36, 0.2)"
-        : seg.tone === "crystal"
-          ? "rgba(165, 180, 252, 0.22)"
-          : seg.tone === "cyan"
-            ? "rgba(103, 232, 249, 0.16)"
-            : "rgba(110, 231, 183, 0.16)";
+        : seg.tone === "orange"
+          ? "rgba(251, 146, 60, 0.2)"
+          : seg.tone === "amber-trail"
+            ? "rgba(253, 224, 71, 0.16)"
+            : seg.tone === "crystal"
+              ? "rgba(165, 180, 252, 0.22)"
+              : seg.tone === "cyan"
+                ? "rgba(103, 232, 249, 0.16)"
+                : "rgba(110, 231, 183, 0.16)";
       bctx.lineWidth = seg.width * 0.44;
       bctx.stroke();
 
       bctx.setLineDash(seg.isDeadEnd ? [6, 8] : [12, 16]);
       bctx.strokeStyle = seg.isDeadEnd
         ? "rgba(251, 191, 36, 0.46)"
-        : seg.tone === "crystal"
-          ? "rgba(196, 181, 253, 0.4)"
-          : seg.tone === "cyan"
-            ? "rgba(165, 243, 252, 0.34)"
-            : "rgba(167, 243, 208, 0.34)";
+        : seg.tone === "orange"
+          ? "rgba(253, 186, 116, 0.38)"
+          : seg.tone === "amber-trail"
+            ? "rgba(253, 230, 138, 0.36)"
+            : seg.tone === "crystal"
+              ? "rgba(196, 181, 253, 0.4)"
+              : seg.tone === "cyan"
+                ? "rgba(165, 243, 252, 0.34)"
+                : "rgba(167, 243, 208, 0.34)";
       bctx.lineWidth = 2;
       bctx.stroke();
       bctx.restore();
@@ -2402,11 +2896,13 @@ const CanvasRenderer = {
         bctx.arc(pt.x + spread * 0.35, pt.y + spread * 0.45, 1.7, 0, Math.PI * 2);
         bctx.fillStyle = seg.isDeadEnd
           ? "rgba(251, 191, 36, 0.32)"
-          : seg.tone === "crystal"
-            ? (i % 2 === 0 ? "rgba(165, 180, 252, 0.38)" : "rgba(56, 189, 248, 0.36)")
-            : (i + (seg.tone === "cyan" ? 0 : 1)) % 2 === 0
-              ? "rgba(34, 211, 238, 0.3)"
-              : "rgba(74, 222, 128, 0.3)";
+          : seg.tone === "orange" || seg.tone === "amber-trail"
+            ? (i % 2 === 0 ? "rgba(249, 115, 22, 0.38)" : "rgba(251, 191, 36, 0.34)")
+            : seg.tone === "crystal"
+              ? (i % 2 === 0 ? "rgba(165, 180, 252, 0.38)" : "rgba(56, 189, 248, 0.36)")
+              : (i + (seg.tone === "cyan" ? 0 : 1)) % 2 === 0
+                ? "rgba(34, 211, 238, 0.3)"
+                : "rgba(74, 222, 128, 0.3)";
         bctx.fill();
       }
     }
@@ -2414,7 +2910,7 @@ const CanvasRenderer = {
     for (const node of nodes) {
       bctx.beginPath();
       bctx.arc(node.x, node.y, node.radius + 3, 0, Math.PI * 2);
-      bctx.fillStyle = isCrystal ? "#061124" : PALETTE.roadbedDark;
+      bctx.fillStyle = isCrystal ? "#061124" : isAmberForest ? "#190a04" : PALETTE.roadbedDark;
       bctx.fill();
 
       bctx.beginPath();
@@ -2437,9 +2933,13 @@ const CanvasRenderer = {
       } else {
         bctx.beginPath();
         bctx.arc(node.x, node.y, node.radius * 0.52, 0, Math.PI * 2);
-        bctx.fillStyle = isCrystal ? "rgba(12, 42, 74, 0.88)" : "rgba(16, 48, 38, 0.85)";
+        bctx.fillStyle = isCrystal
+          ? "rgba(12, 42, 74, 0.88)"
+          : isAmberForest
+            ? "rgba(64, 24, 8, 0.88)"
+            : "rgba(16, 48, 38, 0.85)";
         bctx.fill();
-        bctx.strokeStyle = "rgba(165, 243, 252, 0.5)";
+        bctx.strokeStyle = isAmberForest ? "rgba(253, 186, 116, 0.55)" : "rgba(165, 243, 252, 0.5)";
         bctx.lineWidth = 1.2;
         bctx.stroke();
 
@@ -2476,14 +2976,14 @@ const CanvasRenderer = {
     bctx.restore();
   },
 
-  drawFungalTree(bctx, tree) {
+  drawFungalTree(bctx, tree, isAmberForest = false) {
     const { x, baseY, height, trunkWidth, lean, capW, capH, accent, secondary } = tree;
     const topX = x + lean;
     const topY = baseY - height;
 
     bctx.save();
 
-    bctx.fillStyle = PALETTE.barkDark;
+    bctx.fillStyle = isAmberForest ? "#241006" : PALETTE.barkDark;
     bctx.beginPath();
     bctx.moveTo(x - trunkWidth * 1.25, baseY + 10);
     bctx.quadraticCurveTo(x - trunkWidth * 0.52, baseY - 24, topX - trunkWidth * 0.34, topY + 10);
@@ -2492,27 +2992,27 @@ const CanvasRenderer = {
     bctx.closePath();
     bctx.fill();
 
-    bctx.strokeStyle = PALETTE.barkHighlight;
+    bctx.strokeStyle = isAmberForest ? "#78350f" : PALETTE.barkHighlight;
     bctx.lineWidth = Math.max(2, trunkWidth * 0.16);
     bctx.beginPath();
     bctx.moveTo(x - trunkWidth * 0.18, baseY);
     bctx.quadraticCurveTo(x + lean * 0.35, baseY - height * 0.5, topX - trunkWidth * 0.1, topY + 18);
     bctx.stroke();
 
-    bctx.strokeStyle = PALETTE.mossBright;
+    bctx.strokeStyle = isAmberForest ? "#d97706" : PALETTE.mossBright;
     bctx.lineWidth = Math.max(1.8, trunkWidth * 0.12);
     bctx.beginPath();
     bctx.moveTo(x + trunkWidth * 0.2, baseY - 10);
     bctx.quadraticCurveTo(x + trunkWidth * 0.16, baseY - height * 0.4, topX + trunkWidth * 0.1, topY + 30);
     bctx.stroke();
 
-    bctx.fillStyle = "#081c17";
+    bctx.fillStyle = isAmberForest ? "#2d1205" : "#081c17";
     bctx.beginPath();
     bctx.ellipse(topX, topY + 7, capW * 0.48, capH * 0.32, 0, 0, Math.PI * 2);
     bctx.fill();
 
     bctx.strokeStyle = accent;
-    bctx.globalAlpha = 0.48;
+    bctx.globalAlpha = isAmberForest ? 0.62 : 0.48;
     bctx.lineWidth = 1.2;
     for (let i = -4; i <= 4; i++) {
       bctx.beginPath();
@@ -2523,9 +3023,15 @@ const CanvasRenderer = {
     bctx.globalAlpha = 1;
 
     const capGrad = bctx.createLinearGradient(topX, topY - capH, topX, topY + 12);
-    capGrad.addColorStop(0, PALETTE.canopyMid);
-    capGrad.addColorStop(0.65, PALETTE.canopyDark);
-    capGrad.addColorStop(1, "#1e160f");
+    if (isAmberForest) {
+      capGrad.addColorStop(0, "#7c2d12");
+      capGrad.addColorStop(0.65, "#431407");
+      capGrad.addColorStop(1, "#1c0a04");
+    } else {
+      capGrad.addColorStop(0, PALETTE.canopyMid);
+      capGrad.addColorStop(0.65, PALETTE.canopyDark);
+      capGrad.addColorStop(1, "#1e160f");
+    }
 
     bctx.fillStyle = capGrad;
     bctx.beginPath();
@@ -2551,14 +3057,14 @@ const CanvasRenderer = {
       bctx.beginPath();
       bctx.arc(topX + spot.dx * capW, topY + spot.dy * capH, spot.r, 0, Math.PI * 2);
       bctx.fillStyle = spot.color;
-      bctx.globalAlpha = 0.78;
+      bctx.globalAlpha = 0.82;
       bctx.fill();
     }
 
     bctx.restore();
   },
 
-  drawGlowingMushroomCluster(bctx, cluster) {
+  drawGlowingMushroomCluster(bctx, cluster, isAmberForest = false) {
     bctx.save();
 
     for (const item of cluster.items) {
@@ -2567,15 +3073,15 @@ const CanvasRenderer = {
       const capX = baseX + item.bend;
       const capY = baseY - item.h;
 
-      const pool = bctx.createRadialGradient(baseX, baseY, 2, baseX, baseY, item.w * 0.85);
-      pool.addColorStop(0, "rgba(34, 211, 238, 0.16)");
+      const pool = bctx.createRadialGradient(baseX, baseY, 2, baseX, baseY, item.w * (isAmberForest ? 1.1 : 0.85));
+      pool.addColorStop(0, item.glow || (isAmberForest ? "rgba(249, 115, 22, 0.32)" : "rgba(34, 211, 238, 0.16)"));
       pool.addColorStop(1, "rgba(0, 0, 0, 0)");
       bctx.fillStyle = pool;
       bctx.beginPath();
-      bctx.arc(baseX, baseY, item.w * 0.85, 0, Math.PI * 2);
+      bctx.arc(baseX, baseY, item.w * (isAmberForest ? 1.1 : 0.85), 0, Math.PI * 2);
       bctx.fill();
 
-      bctx.strokeStyle = "#b8d8ce";
+      bctx.strokeStyle = isAmberForest ? "#fed7aa" : "#b8d8ce";
       bctx.lineWidth = Math.max(2.2, item.w * 0.14);
       bctx.lineCap = "round";
       bctx.beginPath();
@@ -2583,9 +3089,9 @@ const CanvasRenderer = {
       bctx.quadraticCurveTo(baseX - item.bend * 0.35, baseY - item.h * 0.52, capX, capY);
       bctx.stroke();
 
-      bctx.fillStyle = PALETTE.canopyDark;
+      bctx.fillStyle = isAmberForest ? "#581c0c" : PALETTE.canopyDark;
       bctx.strokeStyle = item.color;
-      bctx.lineWidth = 1.8;
+      bctx.lineWidth = 1.9;
       bctx.beginPath();
       bctx.ellipse(capX, capY, item.w * 0.5, item.w * 0.28, 0, Math.PI, 0);
       bctx.quadraticCurveTo(capX, capY + 5, capX - item.w * 0.5, capY);
@@ -2595,7 +3101,7 @@ const CanvasRenderer = {
 
       bctx.beginPath();
       bctx.arc(capX - item.w * 0.1, capY - item.w * 0.12, item.w * 0.08, 0, Math.PI * 2);
-      bctx.fillStyle = item.color;
+      bctx.fillStyle = isAmberForest ? "#fef08a" : item.color;
       bctx.fill();
     }
 
@@ -2700,6 +3206,18 @@ const CanvasRenderer = {
     if (bp.theme === "crystal-cavern") {
       this.drawCrystalCavernEnvironment(bctx, logicalWidth, logicalHeight, bp);
       this.drawHyphaeNetworkPathways(bctx, bp);
+      this.drawSiphonCasings(bctx, bp);
+    } else if (bp.theme === "amber-forest") {
+      this.drawAmberForestEnvironment(bctx, logicalWidth, logicalHeight, bp);
+      this.drawHyphaeNetworkPathways(bctx, bp);
+
+      for (const tree of bp.amberTrees || []) {
+        this.drawFungalTree(bctx, tree, true);
+      }
+      for (const cluster of bp.orangeMushrooms || []) {
+        this.drawGlowingMushroomCluster(bctx, cluster, true);
+      }
+
       this.drawSiphonCasings(bctx, bp);
     } else {
       this.drawDistantGrove(bctx, logicalWidth, logicalHeight);
@@ -3681,6 +4199,7 @@ const CanvasRenderer = {
     const elapsed = state.loop.totalElapsed;
     const bp = getBlueprintForLevel(state.currentLevel);
     const isCrystal = bp.theme === "crystal-cavern";
+    const isAmberForest = bp.theme === "amber-forest";
     const bgBuf = this.getBackgroundBuffer(state.currentLevel);
 
     if (bgBuf) {
@@ -3727,30 +4246,53 @@ const CanvasRenderer = {
     ctx.save();
     for (let i = 0; i < bp.allSegments.length; i++) {
       const seg = bp.allSegments[i];
-      const t = ((elapsed * (isCrystal ? 0.36 : 0.28) + i * 0.17) % 1 + 1) % 1;
+      const t = ((elapsed * (isAmberForest ? 0.42 : isCrystal ? 0.36 : 0.28) + i * 0.17) % 1 + 1) % 1;
       const pt = getCubicBezierPoint(seg, t);
       const isCyan = seg.tone === "cyan";
       const isCrystalLane = seg.tone === "crystal";
+      const isOrangeLane = seg.tone === "orange" || seg.tone === "amber-trail";
 
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
-      ctx.fillStyle = isCrystalLane
-        ? "rgba(129, 140, 248, 0.28)"
-        : isCyan
-          ? "rgba(34, 211, 238, 0.24)"
-          : "rgba(74, 222, 128, 0.24)";
+      ctx.fillStyle = isOrangeLane
+        ? "rgba(249, 115, 22, 0.28)"
+        : isCrystalLane
+          ? "rgba(129, 140, 248, 0.28)"
+          : isCyan
+            ? "rgba(34, 211, 238, 0.24)"
+            : "rgba(74, 222, 128, 0.24)";
       ctx.fill();
 
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
-      ctx.fillStyle = isCrystalLane
-        ? "#c7d2fe"
-        : isCyan
-          ? PALETTE.cyanBright
-          : PALETTE.particleGreen;
+      ctx.fillStyle = isOrangeLane
+        ? "#fed7aa"
+        : isCrystalLane
+          ? "#c7d2fe"
+          : isCyan
+            ? PALETTE.cyanBright
+            : PALETTE.particleGreen;
       ctx.fill();
     }
     ctx.restore();
+
+    // Glowing orange mushroom aura pulses in Sector 03 Amber Spore Forest
+    if (isAmberForest && bp.orangeMushrooms) {
+      ctx.save();
+      for (let i = 0; i < bp.orangeMushrooms.length; i++) {
+        const cl = bp.orangeMushrooms[i];
+        const pulse = 0.22 + 0.26 * Math.sin(elapsed * 2.5 + i * 1.1);
+        ctx.globalAlpha = pulse;
+        const glow = ctx.createRadialGradient(cl.x, cl.y - 16, 4, cl.x, cl.y - 16, 42);
+        glow.addColorStop(0, "rgba(249, 115, 22, 0.55)");
+        glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cl.x, cl.y - 16, 42, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     // Prism glints twinkling over crystal formations in Sector 02+
     if (isCrystal && bp.crystalClusters) {
@@ -3782,13 +4324,21 @@ const CanvasRenderer = {
       ctx.globalAlpha = twinkle * 0.45;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius * 3.6, 0, Math.PI * 2);
-      ctx.fillStyle = isCrystal ? "rgba(129, 140, 248, 0.22)" : p.haloColor;
+      ctx.fillStyle = isAmberForest
+        ? "rgba(249, 115, 22, 0.24)"
+        : isCrystal
+          ? "rgba(129, 140, 248, 0.22)"
+          : p.haloColor;
       ctx.fill();
 
       ctx.globalAlpha = twinkle;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-      ctx.fillStyle = isCrystal && p.radius > 1.8 ? "#c7d2fe" : p.color;
+      ctx.fillStyle = isAmberForest
+        ? (p.radius > 1.8 ? "#fb923c" : "#fbbf24")
+        : isCrystal && p.radius > 1.8
+          ? "#c7d2fe"
+          : p.color;
       ctx.fill();
     }
     ctx.restore();
@@ -3813,6 +4363,9 @@ const CanvasRenderer = {
       const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 2.4);
       if (hitFlash > 0.05) {
         aura.addColorStop(0, `rgba(251, 191, 36, ${0.45 * hitFlash})`);
+      } else if (kind === "spore-hazard") {
+        aura.addColorStop(0, `rgba(249, 115, 22, ${0.42 * pulse})`);
+        aura.addColorStop(0.6, `rgba(251, 113, 133, ${0.2 * pulse})`);
       } else if (kind === "crystal-drone") {
         aura.addColorStop(0, `rgba(129, 140, 248, ${0.34 * pulse})`);
         aura.addColorStop(0.6, `rgba(34, 211, 238, ${0.18 * pulse})`);
@@ -3836,7 +4389,39 @@ const CanvasRenderer = {
       ctx.ellipse(0, radius * 0.45, radius * 1.05, radius * 0.48, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      if (kind === "crystal-drone") {
+      if (kind === "spore-hazard") {
+        // Pulsing orange-coral warning orbit ring for patrolling moving spore hazards
+        ctx.save();
+        ctx.rotate(-elapsed * (isMoving ? 2.8 : 1.1) + phase);
+        ctx.strokeStyle = hitFlash > 0.15 ? PALETTE.collisionCoral : "#fb923c";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 3.4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Swirling orange spore cloud tendrils + fiery amber nucleus
+        const podGrad = ctx.createRadialGradient(0, -1, 1, 0, 0, radius);
+        podGrad.addColorStop(0, "#fef08a");
+        podGrad.addColorStop(0.5, hitFlash > 0.15 ? PALETTE.collisionCoral : "#f97316");
+        podGrad.addColorStop(1, "#7c2d12");
+        ctx.fillStyle = podGrad;
+        ctx.strokeStyle = hitFlash > 0.15 ? "#fecdd3" : "#fb923c";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 + elapsed * 2.2 + phase;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * radius * 0.68, Math.sin(a) * radius * 0.68, 2.0, 0, Math.PI * 2);
+          ctx.fillStyle = i % 2 === 0 ? "#fdba74" : "#fb7185";
+          ctx.fill();
+        }
+      } else if (kind === "crystal-drone") {
         // Orbiting sentry warning ring for moving obstacle visibility
         ctx.save();
         ctx.rotate(elapsed * (isMoving ? 2.4 : 1.0) + phase);
@@ -6361,8 +6946,10 @@ const GameEngine = {
     if (domRefs.levelSelectNotice) {
       if (gameState.progression.lockNoticeTimer > 0 && gameState.progression.lockNotice) {
         domRefs.levelSelectNotice.textContent = gameState.progression.lockNotice;
+      } else if (this.isLevelUnlocked(3)) {
+        domRefs.levelSelectNotice.textContent = "All sectors unlocked! Sector 03 (Amber Spore Forest) ready.";
       } else if (this.isLevelUnlocked(2)) {
-        domRefs.levelSelectNotice.textContent = "Sector 02 unlocked! Select an unlocked sector to race.";
+        domRefs.levelSelectNotice.textContent = "Sector 02 unlocked! Clear Crystal Siphon Raceway to unlock Level 3.";
       } else {
         domRefs.levelSelectNotice.textContent = "Complete Sector 01 (Spore Hollow) to unlock Level 2";
       }
@@ -7341,7 +7928,7 @@ const GameEngine = {
 
   resetDormantSpores(level = this.getCurrentLevel()) {
     const bp = getBlueprintForLevel(level.id);
-    const cycleScale = level.isTutorial ? 1.0 : 0.78;
+    const cycleScale = level.sporeCycleScale || (level.isTutorial ? 1.0 : 0.78);
     for (let i = 0; i < gameState.entities.dormantSpores.length; i++) {
       const sp = gameState.entities.dormantSpores[i];
       const spec = bp.dormantSporeSpecs[i];
@@ -7370,7 +7957,7 @@ const GameEngine = {
     const bp = getBlueprintForLevel(level.id);
     const player = gameState.entities.player;
     const isPlaying = gameState.currentState === GAME_STATES.PLAY;
-    const cycleScale = level.isTutorial ? 1.0 : 0.78;
+    const cycleScale = level.sporeCycleScale || (level.isTutorial ? 1.0 : 0.78);
 
     for (const obs of gameState.entities.obstacles) {
       obs.hitFlash = Math.max(0, obs.hitFlash - deltaTime * 2.4);
@@ -7547,8 +8134,15 @@ const GameEngine = {
               );
               if (obs.isMoving) {
                 player.boostTimer = 0;
-                this.addScore(-10);
-                this.spawnClickBurst(obs.x, obs.y - 12, "CRYSTAL DRONE -10", PALETTE.collisionCoral);
+                const isSporeHazard = obs.kind === "spore-hazard";
+                const penalty = isSporeHazard ? -15 : -10;
+                this.addScore(penalty);
+                this.spawnClickBurst(
+                  obs.x,
+                  obs.y - 12,
+                  isSporeHazard ? `SPORE HAZARD ${penalty}` : `CRYSTAL DRONE ${penalty}`,
+                  PALETTE.collisionCoral
+                );
               }
             }
           }
