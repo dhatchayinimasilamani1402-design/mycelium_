@@ -29,3 +29,4 @@ npx serve .
 - [x] Clepsydra vessel alignment mechanics (mouse click & `Space`/`E` proximity alignment, `+150` / `+225` beat bonus, `+300` circuit completion, `-25` misalignment feedback)
 - [x] Automatic water drip mechanics, adjustable drip timing (`0.50x–2.00x` via HUD buttons, canvas dial, or `[`/`]` keys), capillary water flow animations, and timing-based vessel filling & visual cadence feedback
 - [x] Animated pathway gates with timed opening on water-level match/alignment, automatic closing countdowns, player traversal/toggle interaction, and open/closed barrier states
+- [x] Strict vessel level matching & gate-unlock validation (`compareVesselWaterLevel`, `isGateUnlockAllowed`) preventing incorrect gate opening with HUD & canvas delta/rejection feedback

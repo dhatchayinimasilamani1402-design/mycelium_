@@ -912,6 +912,8 @@ function createClepsydraVessels() {
       isMatched,
       isAligned: false,
       alignmentStatus: "pending", // "pending" | "success" | "fail"
+      levelDeltaPct: Math.round((cfg.initialFill - cfg.targetLevel) * 100),
+      levelDirection: isMatched ? "match" : cfg.initialFill < cfg.targetLevel ? "low" : "high",
       matchProgress: isMatched ? 1 : 0,
       matchHoldTimer: 0,
       matchBurstAlpha: 0,
@@ -970,6 +972,7 @@ function createClepsydraGates() {
       halfSpan: segHalfWidth + 4,
       thickness: 9,
       isOpen: false,
+      isUnlocked: false,
       openProgress: 0, // 0 = closed, 1 = fully open
       openTimer: 0,
       openDuration: cfg.alignOpenDuration,
@@ -984,6 +987,7 @@ function createClepsydraGates() {
       hoverGlow: 0,
       isProximityTarget: false,
       hitFlash: 0,
+      rejectFlash: 0,
       pulseFlash: 0,
       tetherFlash: 0,
       cooldown: 0,
@@ -1126,6 +1130,11 @@ const gameState = {
     feedbackAlpha: 0,
     dialHovered: false,
     dialButtonHover: null, // "slower" | "preset" | "faster" | null
+  },
+  matchFeedback: {
+    status: "idle", // "idle" | "success" | "failure"
+    message: "",
+    timer: 0,
   },
   environment: {
     biome: "underground-fungal-grove",
@@ -1840,6 +1849,8 @@ const CanvasRenderer = {
         failFlash,
         failShake,
         isProximityTarget,
+        levelDeltaPct,
+        levelDirection,
         dripBeatFlash,
         dripTimingReady,
         dripProgress,
@@ -2267,6 +2278,29 @@ const CanvasRenderer = {
       ctx.strokeRect(rightEdgeX + 8, targetY - 7, 36, 14);
       ctx.fillStyle = isAligned ? "#bbf7d0" : isMatched ? "#ffffff" : PALETTE.waterMist;
       ctx.fillText(targetPctText, rightEdgeX + 10.5, targetY + 0.5);
+
+      if (!isAligned && (isHovered || isMatched || failFlash > 0.1 || isProximityTarget)) {
+        const sign = levelDeltaPct > 0 ? "+" : "";
+        const cmpText = isMatched ? "MATCH ✓" : `Δ ${sign}${levelDeltaPct}%`;
+        ctx.fillStyle = "rgba(5, 18, 30, 0.88)";
+        ctx.fillRect(rightEdgeX + 8, targetY + 9, 44, 12);
+        ctx.strokeStyle = isMatched
+          ? PALETTE.glowGreen
+          : failFlash > 0.15
+            ? PALETTE.collisionCoral
+            : "rgba(56, 189, 248, 0.55)";
+        ctx.lineWidth = 0.9;
+        ctx.strokeRect(rightEdgeX + 8, targetY + 9, 44, 12);
+        ctx.fillStyle = isMatched
+          ? "#6ee7b7"
+          : failFlash > 0.15
+            ? "#fda4af"
+            : levelDirection === "low"
+              ? PALETTE.waterSky
+              : PALETTE.collisionAmber;
+        ctx.font = "700 8.5px 'Cascadia Mono', 'Consolas', monospace";
+        ctx.fillText(cmpText, rightEdgeX + 10.5, targetY + 15.5);
+      }
 
       // 8. Alignment Status Badge above the vessel (ALIGNED ✓ / MISALIGNED / READY! / [SPACE])
       let badgeLabel = "";
@@ -3421,15 +3455,15 @@ const CanvasRenderer = {
         hoverGlow,
         isProximityTarget,
         hitFlash,
+        rejectFlash,
         pulseFlash,
         tetherFlash,
         phase,
       } = gate;
 
+      const gx = rejectFlash > 0.02 ? x + Math.sin(elapsed * 64 + phase) * rejectFlash * 3 : x;
       const vessel = GameEngine.getGateLinkedVessel(gate);
-      const waterReady = Boolean(
-        vessel && (vessel.isAligned || GameEngine.isVesselLevelMatched(vessel))
-      );
+      const waterReady = GameEngine.isGateUnlockAllowed(gate);
 
       // 1. Energetic tether connecting linked clepsydra vessel to its gate
       if (tetherFlash > 0.02 || hoverGlow > 0.08 || isProximityTarget) {
@@ -3454,7 +3488,7 @@ const CanvasRenderer = {
 
       // 2. Rotated gate portal & animated sliding leaves
       ctx.save();
-      ctx.translate(x, y);
+      ctx.translate(gx, y);
       ctx.rotate(angle);
 
       const flashWarn = closingWarning && Math.sin(elapsed * 16) > 0;
@@ -3562,9 +3596,16 @@ const CanvasRenderer = {
           fillCol = closingWarning ? "rgba(66, 40, 8, 0.92)" : "rgba(6, 46, 38, 0.92)";
           textCol = closingWarning ? "#fde68a" : "#bbf7d0";
           alpha = 1;
+        } else if (rejectFlash > 0.15) {
+          label = "LOCKED • MISMATCH";
+          badgeW = 98;
+          strokeCol = PALETTE.collisionCoral;
+          fillCol = "rgba(69, 14, 28, 0.95)";
+          textCol = "#fecdd3";
+          alpha = 1;
         } else if (waterReady) {
-          label = isProximityTarget ? "[SPACE] OPEN" : "CLICK OPEN";
-          badgeW = 82;
+          label = isProximityTarget ? "[SPACE] UNLOCK" : "CLICK UNLOCK";
+          badgeW = 86;
           strokeCol = PALETTE.cyanBright;
           fillCol = "rgba(8, 47, 73, 0.92)";
           textCol = "#e0f2fe";
@@ -3577,7 +3618,7 @@ const CanvasRenderer = {
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        this.traceRoundedRect(ctx, x - badgeW * 0.5, badgeY - 7, badgeW, 14, 4);
+        this.traceRoundedRect(ctx, gx - badgeW * 0.5, badgeY - 7, badgeW, 14, 4);
         ctx.fillStyle = fillCol;
         ctx.fill();
         ctx.strokeStyle = strokeCol;
@@ -3588,12 +3629,12 @@ const CanvasRenderer = {
         ctx.textBaseline = "middle";
         ctx.font = "700 9px 'Cascadia Mono', 'Consolas', monospace";
         ctx.fillStyle = textCol;
-        ctx.fillText(label, x, badgeY + 0.5);
+        ctx.fillText(label, gx, badgeY + 0.5);
 
         if (isOpen && openDuration > 0) {
           const ratio = Math.max(0, Math.min(1, openTimer / openDuration));
           ctx.fillStyle = strokeCol;
-          ctx.fillRect(x - badgeW * 0.5 + 3, badgeY + 5, (badgeW - 6) * ratio, 1.8);
+          ctx.fillRect(gx - badgeW * 0.5 + 3, badgeY + 5, (badgeW - 6) * ratio, 1.8);
         }
         ctx.restore();
       }
@@ -3739,7 +3780,10 @@ const GameEngine = {
       vessel.fillDirection = 1;
       vessel.isAligned = false;
       vessel.alignmentStatus = "pending";
-      vessel.isMatched = Math.abs(vessel.fillLevel - vessel.targetLevel) <= vessel.tolerance;
+      const cmp = this.compareVesselWaterLevel(vessel);
+      vessel.isMatched = cmp.matched;
+      vessel.levelDeltaPct = cmp.deltaPct;
+      vessel.levelDirection = cmp.direction;
       if (vessel.isMatched) matchedCount += 1;
       vessel.matchProgress = vessel.isMatched ? 1 : 0;
       vessel.matchHoldTimer = 0;
@@ -3755,12 +3799,16 @@ const GameEngine = {
     gameState.entities.matchedVesselsCount = matchedCount;
     gameState.entities.alignedVesselsCount = 0;
     gameState.entities.circuitResetTimer = 0;
+    gameState.matchFeedback.status = "idle";
+    gameState.matchFeedback.message = "";
+    gameState.matchFeedback.timer = 0;
     this.resetGates();
   },
 
   resetGates() {
     for (const gate of gameState.entities.gates) {
       gate.isOpen = false;
+      gate.isUnlocked = false;
       gate.openProgress = 0;
       gate.openTimer = 0;
       gate.openDuration = gate.alignOpenDuration;
@@ -3770,11 +3818,63 @@ const GameEngine = {
       gate.playerInside = false;
       gate.isProximityTarget = false;
       gate.hitFlash = 0;
+      gate.rejectFlash = 0;
       gate.pulseFlash = 0;
       gate.tetherFlash = 0;
       gate.cooldown = 0;
     }
     gameState.entities.openGatesCount = 0;
+  },
+
+  /**
+   * Compares a vessel's current fill level against its calibrated target level and tolerance.
+   */
+  compareVesselWaterLevel(vessel) {
+    if (!vessel) {
+      return {
+        matched: false,
+        current: 0,
+        target: 0,
+        tolerance: 0,
+        delta: 0,
+        absDelta: 0,
+        deltaPct: 0,
+        direction: "low",
+      };
+    }
+    const delta = vessel.fillLevel - vessel.targetLevel;
+    const absDelta = Math.abs(delta);
+    const matched = absDelta <= vessel.tolerance;
+    const direction = matched ? "match" : delta < 0 ? "low" : "high";
+    return {
+      matched,
+      current: vessel.fillLevel,
+      target: vessel.targetLevel,
+      tolerance: vessel.tolerance,
+      delta,
+      absDelta,
+      deltaPct: Math.round(delta * 100),
+      direction,
+    };
+  },
+
+  /**
+   * Verifies strictly whether a gate is permitted to unlock based on linked water alignment.
+   */
+  isGateUnlockAllowed(gate) {
+    const vessel = this.getGateLinkedVessel(gate);
+    if (!vessel) return false;
+    return Boolean(vessel.isAligned || this.compareVesselWaterLevel(vessel).matched);
+  },
+
+  /**
+   * Sets live HUD success/failure feedback for water matching and gate unlock status.
+   */
+  setMatchFeedback(status, message, duration = 2.6) {
+    gameState.matchFeedback.status = status;
+    gameState.matchFeedback.message = message;
+    gameState.matchFeedback.timer = duration;
+    this.syncUiState();
   },
 
   getGateLinkedVessel(gate) {
@@ -3791,10 +3891,40 @@ const GameEngine = {
   },
 
   /**
-   * Triggers timed gate opening in response to aligned/matched water level or player unlock.
+   * Triggers timed gate opening strictly when linked water levels match target.
+   * Prevents incorrect gate opening and emits failure feedback if levels mismatch.
    */
   openGate(gate, reason = "aligned", duration = null) {
     if (!gate) return false;
+    const vessel = this.getGateLinkedVessel(gate);
+    const cmp = this.compareVesselWaterLevel(vessel);
+
+    // Strictly guard against opening a gate whose water level does not match target
+    if (!this.isGateUnlockAllowed(gate)) {
+      gate.isOpen = false;
+      gate.isUnlocked = false;
+      gate.openTimer = 0;
+      gate.openReason = "locked";
+      gate.hitFlash = 1;
+      gate.rejectFlash = 1;
+      gate.tetherFlash = 1;
+      if (vessel) {
+        vessel.failFlash = Math.max(vessel.failFlash, 0.75);
+      }
+      const curPct = Math.round(cmp.current * 100);
+      const tgtPct = Math.round(cmp.target * 100);
+      const sign = cmp.deltaPct > 0 ? "+" : "";
+      if (gameState.currentState === GAME_STATES.PLAY) {
+        this.spawnClickBurst(gate.x, gate.y - 12, "LOCKED • MISMATCH", PALETTE.collisionCoral);
+        this.setMatchFeedback(
+          "failure",
+          `✗ ${gate.label} LOCKED — ${vessel ? vessel.label : "VESSEL"} ${curPct}% vs ${tgtPct}% (${sign}${cmp.deltaPct}%)`,
+          2.6
+        );
+      }
+      return false;
+    }
+
     const level = this.getCurrentLevel();
     const sectorScale = Math.max(0.7, 1 - (level.id - 1) * 0.1);
     const rawDur =
@@ -3806,17 +3936,19 @@ const GameEngine = {
     const finalDur = Number((rawDur * sectorScale).toFixed(2));
     const wasOpen = gate.isOpen;
 
+    gate.isUnlocked = true;
     gate.isOpen = true;
     gate.openReason = reason;
     gate.openDuration = finalDur;
     gate.openTimer = Math.max(gate.openTimer, finalDur);
     gate.closingWarning = false;
+    gate.rejectFlash = 0;
     gate.pulseFlash = 1;
     gate.tetherFlash = 1;
     if (!wasOpen) {
       gate.passAwarded = false;
       if (gameState.currentState === GAME_STATES.PLAY) {
-        this.spawnClickBurst(gate.x, gate.y - 12, "GATE OPEN!", PALETTE.particleGreen);
+        this.spawnClickBurst(gate.x, gate.y - 12, "GATE UNLOCKED!", PALETTE.particleGreen);
       }
     }
     return true;
@@ -3828,7 +3960,9 @@ const GameEngine = {
   closeGate(gate, silent = false) {
     if (!gate) return;
     const wasOpen = gate.isOpen;
+    const vessel = this.getGateLinkedVessel(gate);
     gate.isOpen = false;
+    gate.isUnlocked = Boolean(vessel && (vessel.isAligned || this.compareVesselWaterLevel(vessel).matched));
     gate.openTimer = 0;
     gate.closingWarning = false;
     gate.openReason = "locked";
@@ -3848,9 +3982,8 @@ const GameEngine = {
     const fx = clickPoint ? clickPoint.x : gate.x;
     const fy = clickPoint ? clickPoint.y : gate.y - 10;
     const vessel = this.getGateLinkedVessel(gate);
-    const waterReady = Boolean(
-      vessel && (vessel.isAligned || this.isVesselLevelMatched(vessel))
-    );
+    const cmp = this.compareVesselWaterLevel(vessel);
+    const waterReady = this.isGateUnlockAllowed(gate);
 
     if (gate.isOpen) {
       this.closeGate(gate, false);
@@ -3858,15 +3991,32 @@ const GameEngine = {
     }
 
     if (waterReady) {
-      this.openGate(gate, "manual", gate.alignOpenDuration);
-      this.spawnClickBurst(fx, fy, "GATE UNLOCKED", PALETTE.cyanBright);
-      return true;
+      const opened = this.openGate(gate, "manual", gate.alignOpenDuration);
+      if (opened && vessel) {
+        this.setMatchFeedback(
+          "success",
+          `✓ ${vessel.label} MATCHED (${Math.round(cmp.current * 100)}%) — ${gate.label} UNLOCKED`,
+          2.4
+        );
+      }
+      return opened;
     }
 
     gate.hitFlash = 1;
+    gate.rejectFlash = 1;
     gate.tetherFlash = 1;
-    const needLabel = vessel ? `ALIGN ${vessel.label}` : "WATER UNALIGNED";
+    const curPct = Math.round(cmp.current * 100);
+    const tgtPct = Math.round(cmp.target * 100);
+    const sign = cmp.deltaPct > 0 ? "+" : "";
+    const needLabel = vessel
+      ? `${vessel.label} ${cmp.direction === "low" ? "LOW" : "HIGH"} (${sign}${cmp.deltaPct}%)`
+      : "WATER UNALIGNED";
     this.spawnClickBurst(fx, fy, needLabel, PALETTE.collisionCoral);
+    this.setMatchFeedback(
+      "failure",
+      `✗ ${gate.label} LOCKED — ${vessel ? vessel.label : "VESSEL"} ${curPct}% vs ${tgtPct}% (${sign}${cmp.deltaPct}%)`,
+      2.6
+    );
     return false;
   },
 
@@ -3955,7 +4105,19 @@ const GameEngine = {
       domRefs.standbyLevelTitle.textContent = `${activeLevel.code}: ${activeLevel.name}`;
     }
     if (domRefs.standbyLevelMeta) {
-      domRefs.standbyLevelMeta.textContent = `Difficulty: ${activeLevel.difficulty} • Flow: ${activeLevel.clepsydraFlow}`;
+      const fb = gameState.matchFeedback;
+      const showFeedback = gameState.currentState === GAME_STATES.PLAY && fb.timer > 0 && fb.message;
+      domRefs.standbyLevelMeta.textContent = showFeedback
+        ? fb.message
+        : `Difficulty: ${activeLevel.difficulty} • Flow: ${activeLevel.clepsydraFlow}`;
+      domRefs.standbyLevelMeta.classList.toggle(
+        "dock-meta--success",
+        Boolean(showFeedback && fb.status === "success")
+      );
+      domRefs.standbyLevelMeta.classList.toggle(
+        "dock-meta--failure",
+        Boolean(showFeedback && fb.status === "failure")
+      );
     }
     if (domRefs.hudLevelValue) {
       domRefs.hudLevelValue.textContent = `${String(activeLevel.id).padStart(2, "0")} • ${activeLevel.name}`;
@@ -4243,7 +4405,7 @@ const GameEngine = {
    * Returns whether a vessel's current water level falls within its target marker band.
    */
   isVesselLevelMatched(vessel) {
-    return Math.abs(vessel.fillLevel - vessel.targetLevel) <= vessel.tolerance;
+    return this.compareVesselWaterLevel(vessel).matched;
   },
 
   /**
@@ -4298,11 +4460,15 @@ const GameEngine = {
       return true;
     }
 
-    const matched = this.isVesselLevelMatched(vessel);
-    if (matched) {
+    const cmp = this.compareVesselWaterLevel(vessel);
+    const linkedGate = this.findGateForVessel(vessel.id);
+
+    if (cmp.matched) {
       vessel.isAligned = true;
       vessel.alignmentStatus = "success";
       vessel.isMatched = true;
+      vessel.levelDeltaPct = 0;
+      vessel.levelDirection = "match";
       vessel.matchProgress = 1;
       vessel.fillLevel = vessel.targetLevel;
       vessel.successFlash = 1;
@@ -4325,7 +4491,6 @@ const GameEngine = {
         onBeat ? "#67e8f9" : PALETTE.particleGreen
       );
 
-      const linkedGate = this.findGateForVessel(vessel.id);
       if (linkedGate) {
         this.openGate(linkedGate, "aligned", linkedGate.alignOpenDuration);
       }
@@ -4343,27 +4508,51 @@ const GameEngine = {
           this.openGate(g, "circuit", 6.0);
         }
         this.spawnClickBurst(495, 266, "CIRCUIT COMPLETE +300", "#a7f3d0");
+        this.setMatchFeedback(
+          "success",
+          "✓ ALL 4 VESSELS ALIGNED (+300) — ALL GATES UNLOCKED!",
+          3.0
+        );
+      } else {
+        this.setMatchFeedback(
+          "success",
+          `✓ ${vessel.label} MATCHED (${Math.round(vessel.targetLevel * 100)}%) — ${linkedGate ? linkedGate.label : "GATE"} UNLOCKED (+${points})`,
+          2.8
+        );
       }
 
       this.syncUiState();
       return true;
     }
 
-    // Misaligned attempt -> visual shake + coral feedback + minor water nudge
+    // Mismatch -> visual failure feedback on vessel & prevent incorrect gate opening
     vessel.alignmentStatus = "fail";
     vessel.failFlash = 1;
     vessel.failShake = 1;
     vessel.clickPulse = 0.85;
     vessel.surfaceRippleAlpha = 0.92;
     vessel.surfaceRippleWidth = 5;
-    if (vessel.fillLevel < vessel.targetLevel) {
-      vessel.fillLevel = Math.min(vessel.maxFill, vessel.fillLevel + 0.05);
+    vessel.levelDeltaPct = cmp.deltaPct;
+    vessel.levelDirection = cmp.direction;
+
+    if (linkedGate) {
+      linkedGate.isOpen = false;
+      linkedGate.isUnlocked = false;
+      linkedGate.openTimer = 0;
+      linkedGate.hitFlash = 1;
+      linkedGate.rejectFlash = 1;
+      linkedGate.tetherFlash = 1;
     }
 
     this.addScore(-25);
-    const hint = vessel.fillLevel < vessel.targetLevel ? "TOO LOW!" : "TOO HIGH!";
+    const sign = cmp.deltaPct > 0 ? "+" : "";
+    const hint = cmp.direction === "low" ? `TOO LOW (${sign}${cmp.deltaPct}%)` : `TOO HIGH (${sign}${cmp.deltaPct}%)`;
     this.spawnClickBurst(fx, fy, hint, PALETTE.collisionCoral);
-    this.syncUiState();
+    this.setMatchFeedback(
+      "failure",
+      `✗ ${vessel.label} MISMATCH (${Math.round(cmp.current * 100)}% vs ${Math.round(cmp.target * 100)}%, ${sign}${cmp.deltaPct}%) — ${linkedGate ? linkedGate.label : "GATE"} LOCKED`,
+      2.8
+    );
     return false;
   },
 
@@ -4546,13 +4735,17 @@ const GameEngine = {
 
         // Matching level detection & brief timing hold window
         const wasMatched = vessel.isMatched;
-        const nowMatched = this.isVesselLevelMatched(vessel);
+        const cmp = this.compareVesselWaterLevel(vessel);
+        const nowMatched = cmp.matched;
         vessel.isMatched = nowMatched;
+        vessel.levelDeltaPct = cmp.deltaPct;
+        vessel.levelDirection = cmp.direction;
 
         if (nowMatched) {
           matchedCount += 1;
         }
 
+        const matchedGate = this.findGateForVessel(vessel.id);
         if (!wasMatched && nowMatched) {
           vessel.matchHoldTimer = 0.65;
           vessel.matchBurstAlpha = 0.95;
@@ -4560,10 +4753,18 @@ const GameEngine = {
           vessel.surfaceRippleAlpha = 0.95;
           vessel.surfaceRippleWidth = 4;
 
-          const matchedGate = this.findGateForVessel(vessel.id);
           if (matchedGate) {
-            this.openGate(matchedGate, "matched", matchedGate.matchOpenDuration);
+            const unlocked = this.openGate(matchedGate, "matched", matchedGate.matchOpenDuration);
+            if (unlocked && isPlaying) {
+              this.setMatchFeedback(
+                "success",
+                `✓ ${vessel.label} LEVEL MATCH (${Math.round(cmp.current * 100)}%) — ${matchedGate.label} UNLOCKED`,
+                2.2
+              );
+            }
           }
+        } else if (wasMatched && !nowMatched && matchedGate && !matchedGate.isOpen) {
+          matchedGate.isUnlocked = false;
         }
 
         const targetProgress = nowMatched ? 1 : 0;
@@ -4688,16 +4889,27 @@ const GameEngine = {
     const isPlaying = gameState.currentState === GAME_STATES.PLAY;
     let openCount = 0;
 
+    if (gameState.matchFeedback.timer > 0) {
+      gameState.matchFeedback.timer = Math.max(0, gameState.matchFeedback.timer - deltaTime);
+      if (gameState.matchFeedback.timer === 0) {
+        gameState.matchFeedback.status = "idle";
+        gameState.matchFeedback.message = "";
+        this.syncUiState();
+      }
+    }
+
     for (const gate of gameState.entities.gates) {
       const hoverTarget = gate.isHovered ? 1 : 0;
       gate.hoverGlow += (hoverTarget - gate.hoverGlow) * (1 - Math.exp(-12 * deltaTime));
       gate.hitFlash = Math.max(0, gate.hitFlash - deltaTime * 2.2);
+      gate.rejectFlash = Math.max(0, gate.rejectFlash - deltaTime * 1.5);
       gate.pulseFlash = Math.max(0, gate.pulseFlash - deltaTime * 1.8);
       gate.tetherFlash = Math.max(0, gate.tetherFlash - deltaTime * 1.1);
       gate.cooldown = Math.max(0, gate.cooldown - deltaTime);
 
       const distToPlayer = player ? Math.hypot(player.x - gate.x, player.y - gate.y) : Infinity;
       gate.isProximityTarget = isPlaying && distToPlayer <= 66;
+      gate.isUnlocked = gate.isOpen || this.isGateUnlockAllowed(gate);
 
       if (gate.isOpen) {
         gate.openTimer = Math.max(0, gate.openTimer - deltaTime);

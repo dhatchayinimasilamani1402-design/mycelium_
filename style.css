@@ -281,6 +281,17 @@ body {
   font-size: clamp(10px, 1.15cqw, 12px);
   color: var(--cyan-soft);
   margin-top: 0.2cqw;
+  transition: color 180ms ease, text-shadow 180ms ease;
+}
+
+.dock-meta--success {
+  color: #6ee7b7;
+  text-shadow: 0 0 10px rgba(52, 211, 153, 0.55);
+}
+
+.dock-meta--failure {
+  color: #fda4af;
+  text-shadow: 0 0 10px rgba(251, 113, 133, 0.55);
 }
 
 .telemetry-strip--compact {
