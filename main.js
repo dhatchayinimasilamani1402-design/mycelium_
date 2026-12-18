@@ -1,10 +1,10 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 13: Mouse Interaction
- * Adds smooth mouse hover & click interactions with clickable water siphons,
- * interactive clepsydra vessels, junction hubs, and glowing cyan/blue click
- * feedback, working seamlessly alongside WASD/Arrow keyboard controls.
+ * Hyphae Network Clepsydra — Phase 14: Collision Detection
+ * Implements player-vs-obstacle collision, player-vs-pathway boundary detection,
+ * smooth physical collision response, overlap prevention across game objects,
+ * and glowing cyan/amber collision feedback on the 1000x600 canvas.
  */
 
 const GAME_CONFIG = {
@@ -56,6 +56,8 @@ const PALETTE = {
   waterCyan: "#22d3ee",
   waterMist: "#bae6fd",
   pipeGlass: "rgba(9, 30, 48, 0.78)",
+  collisionAmber: "#fbbf24",
+  collisionCoral: "#fb7185",
 };
 
 const LEVELS = [
@@ -532,20 +534,126 @@ function constrainToHyphaePath(x, y) {
   }
 
   if (bestClearance <= 0.001) {
-    return { x, y, hitBoundary: false, normalX: 0, normalY: 0 };
+    return {
+      x,
+      y,
+      hitBoundary: false,
+      normalX: 0,
+      normalY: 0,
+      contactX: x,
+      contactY: y,
+    };
   }
 
   const invDist = bestDistToCenter > 0.0001 ? 1 / bestDistToCenter : 0;
   const nx = (x - bestClosestX) * invDist;
   const ny = (y - bestClosestY) * invDist;
+  const clampedX = bestClosestX + nx * bestAllowedRadius;
+  const clampedY = bestClosestY + ny * bestAllowedRadius;
 
   return {
-    x: bestClosestX + nx * bestAllowedRadius,
-    y: bestClosestY + ny * bestAllowedRadius,
+    x: clampedX,
+    y: clampedY,
     hitBoundary: true,
     normalX: nx,
     normalY: ny,
+    contactX: clampedX + nx * 6,
+    contactY: clampedY + ny * 6,
   };
+}
+
+/**
+ * Places glowing fungal crystal obstacles along pathway shoulders and verifies
+ * non-overlapping spacing against vessels, junction nodes, and the Start Gate.
+ */
+const OBSTACLE_SPECS = [
+  { id: "obs-m1-west", segmentId: "M1", t: 0.28, lateralOffset: -13.5, radius: 7, kind: "crystal" },
+  { id: "obs-m1-east", segmentId: "M1", t: 0.72, lateralOffset: 13.5, radius: 7, kind: "sporepod" },
+  { id: "obs-m2-mid", segmentId: "M2", t: 0.52, lateralOffset: -13.5, radius: 7, kind: "crystal" },
+  { id: "obs-m4-mid", segmentId: "M4", t: 0.5, lateralOffset: -13.5, radius: 7, kind: "sporepod" },
+  { id: "obs-m5-mid", segmentId: "M5", t: 0.5, lateralOffset: 13.5, radius: 7, kind: "crystal" },
+];
+
+function createObstacles(vessels) {
+  const obstacles = OBSTACLE_SPECS.map((spec, idx) => {
+    const segEntry = TRACK_NETWORK.segmentMap[spec.segmentId];
+    const dist = segEntry.lut.totalLength * spec.t;
+    const sample = sampleSegmentLut(segEntry.lut, dist);
+    const perpX = -Math.sin(sample.angle);
+    const perpY = Math.cos(sample.angle);
+
+    return {
+      id: spec.id,
+      kind: spec.kind,
+      x: sample.x + perpX * spec.lateralOffset,
+      y: sample.y + perpY * spec.lateralOffset,
+      radius: spec.radius,
+      hitFlash: 0,
+      wobble: 0,
+      cooldown: 0,
+      phase: idx * 1.1,
+    };
+  });
+
+  // Prevent any static overlap with vessels, junction nodes, or other obstacles
+  const anchors = [
+    ...vessels.map((v) => ({ x: v.x, y: v.y, radius: v.width * 0.55 })),
+    ...NETWORK_NODES.map((n) => ({ x: n.x, y: n.y, radius: Math.max(12, n.radius) })),
+  ];
+
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < obstacles.length; i++) {
+      const a = obstacles[i];
+      for (let j = i + 1; j < obstacles.length; j++) {
+        const b = obstacles[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = a.radius + b.radius + 10;
+        if (dist < minDist) {
+          const push = (minDist - dist) * 0.5;
+          const nx = dist > 0.001 ? dx / dist : 1;
+          const ny = dist > 0.001 ? dy / dist : 0;
+          a.x -= nx * push;
+          a.y -= ny * push;
+          b.x += nx * push;
+          b.y += ny * push;
+        }
+      }
+      for (const anchor of anchors) {
+        const dx = a.x - anchor.x;
+        const dy = a.y - anchor.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = a.radius + anchor.radius + 4;
+        if (dist < minDist) {
+          const nx = dist > 0.001 ? dx / dist : 1;
+          const ny = dist > 0.001 ? dy / dist : 0;
+          a.x = anchor.x + nx * minDist;
+          a.y = anchor.y + ny * minDist;
+        }
+      }
+    }
+  }
+
+  return obstacles;
+}
+
+function createCollisionSparks(count) {
+  const sparks = [];
+  for (let i = 0; i < count; i++) {
+    sparks.push({
+      active: false,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      radius: 2,
+      life: 0,
+      maxLife: 0.45,
+      color: PALETTE.collisionAmber,
+    });
+  }
+  return sparks;
 }
 
 /**
@@ -590,6 +698,7 @@ function createFungalExplorer() {
     y: startSample.y,
     vx: 0,
     vy: 0,
+    radius: 6,
     segmentId: "M4",
     dist: 0,
     dir: 1,
@@ -604,6 +713,9 @@ function createFungalExplorer() {
     tourIndex: 0,
     pauseTimer: 1.2,
     boundaryFlash: 0,
+    boundaryContact: { x: startSample.x, y: startSample.y, nx: 0, ny: 0, alpha: 0 },
+    collisionFlash: 0,
+    collisionCount: 0,
     trailSpawnTimer: 0,
     trailParticles,
   };
@@ -852,8 +964,10 @@ function createGroveParticles(count) {
 /**
  * Central game state environment initialized for Phase 09 and future phases.
  */
+const initialVessels = createClepsydraVessels();
+
 const gameState = {
-  phase: "mouse-interaction",
+  phase: "collision-detection",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -872,6 +986,7 @@ const gameState = {
     siphons: createSiphonState(),
     clickBursts: createClickBursts(12),
     transferPulses: createTransferPulses(8),
+    collisionSparks: createCollisionSparks(24),
   },
   loop: {
     isInitialized: false,
@@ -894,7 +1009,8 @@ const gameState = {
       network: TRACK_NETWORK,
       corridors: PATH_CORRIDORS,
     },
-    clepsydraVessels: createClepsydraVessels(),
+    clepsydraVessels: initialVessels,
+    obstacles: createObstacles(initialVessels),
     matchedVesselsCount: 0,
     spores: [],
   },
@@ -2197,6 +2313,106 @@ const CanvasRenderer = {
   },
 
   /**
+   * Renders glowing fungal crystal & spore-pod obstacles on the hyphae pathways.
+   */
+  renderObstacles(state) {
+    const ctx = this.ctx;
+    const elapsed = state.loop.totalElapsed;
+
+    for (const obs of state.entities.obstacles) {
+      const { x, y, radius, kind, hitFlash, wobble, phase } = obs;
+      const pulse = 0.78 + 0.22 * Math.sin(elapsed * 2.4 + phase);
+      const jitterX = wobble > 0.01 ? Math.sin(elapsed * 45 + phase) * wobble * 2.4 : 0;
+
+      ctx.save();
+      ctx.translate(x + jitterX, y);
+
+      // Ground glow pool (shifts toward amber on impact)
+      const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 2.2);
+      if (hitFlash > 0.05) {
+        aura.addColorStop(0, `rgba(251, 191, 36, ${0.42 * hitFlash})`);
+      } else {
+        aura.addColorStop(
+          0,
+          kind === "crystal"
+            ? `rgba(34, 211, 238, ${0.24 * pulse})`
+            : `rgba(251, 191, 36, ${0.22 * pulse})`
+        );
+      }
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dark earthen base pad
+      ctx.fillStyle = PALETTE.earthDark;
+      ctx.beginPath();
+      ctx.ellipse(0, radius * 0.45, radius * 1.05, radius * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (kind === "crystal") {
+        // Faceted glowing cyan/amber fungal crystal cluster
+        const primary = hitFlash > 0.15 ? PALETTE.collisionAmber : PALETTE.cyanBright;
+        ctx.fillStyle = hitFlash > 0.15 ? "rgba(251, 191, 36, 0.75)" : "rgba(14, 116, 144, 0.85)";
+        ctx.strokeStyle = primary;
+        ctx.lineWidth = 1.4;
+
+        ctx.beginPath();
+        ctx.moveTo(0, -radius * 1.3);
+        ctx.lineTo(radius * 0.72, -radius * 0.15);
+        ctx.lineTo(radius * 0.48, radius * 0.55);
+        ctx.lineTo(-radius * 0.48, radius * 0.55);
+        ctx.lineTo(-radius * 0.72, -radius * 0.15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Side crystal shard
+        ctx.beginPath();
+        ctx.moveTo(radius * 0.5, -radius * 0.75);
+        ctx.lineTo(radius * 1.05, -radius * 0.05);
+        ctx.lineTo(radius * 0.65, radius * 0.45);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Glowing thorny spore-pod cluster
+        const rimColor = hitFlash > 0.15 ? PALETTE.collisionCoral : PALETTE.collisionAmber;
+        ctx.fillStyle = hitFlash > 0.15 ? "rgba(251, 113, 133, 0.8)" : "rgba(52, 34, 22, 0.92)";
+        ctx.strokeStyle = rimColor;
+        ctx.lineWidth = 1.5;
+
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.88, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Bioluminescent spore nodes on pod
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + 0.4;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * radius * 0.42, Math.sin(a) * radius * 0.42, 1.8, 0, Math.PI * 2);
+          ctx.fillStyle = rimColor;
+          ctx.fill();
+        }
+      }
+
+      // Impact ring when struck
+      if (hitFlash > 0.05) {
+        ctx.globalAlpha = hitFlash;
+        ctx.strokeStyle = PALETTE.collisionAmber;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + (1 - hitFlash) * 12, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+  },
+
+  /**
    * Renders the Fantasy Fungal Explorer character on the hyphae pathways with
    * idle & running animations, articulated stride, glowing mushroom cap,
    * spore-lantern, and trailing bioluminescent motes.
@@ -2595,13 +2811,81 @@ const CanvasRenderer = {
     }
   },
 
+  /**
+   * Renders visual collision feedback: glowing amber/cyan obstacle impact sparks,
+   * player recoil ring, and pathway boundary contact glow arc.
+   */
+  renderCollisionFeedbackLayer(state) {
+    const ctx = this.ctx;
+    const player = state.entities.player;
+
+    // 1. Pathway boundary contact arc
+    if (player && player.boundaryContact && player.boundaryContact.alpha > 0.02) {
+      const bc = player.boundaryContact;
+      const baseAngle = Math.atan2(bc.ny, bc.nx);
+      ctx.save();
+      ctx.globalAlpha = bc.alpha * 0.85;
+      ctx.strokeStyle = PALETTE.cyanBright;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(bc.x, bc.y, 12, baseAngle - 0.85, baseAngle + 0.85);
+      ctx.stroke();
+
+      ctx.globalAlpha = bc.alpha * 0.45;
+      ctx.strokeStyle = PALETTE.glowGreen;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(bc.x, bc.y, 15, baseAngle - 0.6, baseAngle + 0.6);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Player obstacle-impact flash ring
+    if (player && player.collisionFlash > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = player.collisionFlash * 0.85;
+      ctx.strokeStyle = PALETTE.collisionAmber;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(
+        player.x,
+        player.y - 6,
+        player.radius + 6 + (1 - player.collisionFlash) * 10,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Collision impact sparks
+    ctx.save();
+    for (const sp of state.environment.collisionSparks) {
+      if (!sp.active) continue;
+      const ratio = Math.max(0, sp.life / sp.maxLife);
+      ctx.globalAlpha = ratio * 0.35;
+      ctx.fillStyle = sp.color;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.radius * 2.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = ratio;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  },
+
   render(state) {
     if (!this.ctx) return;
     this.clear();
     this.renderBackgroundLayer(state);
     this.renderSiphonLayer(state);
     this.renderClepsydraVessels(state);
+    this.renderObstacles(state);
     this.renderPlayer(state);
+    this.renderCollisionFeedbackLayer(state);
     this.renderClickFeedbackLayer(state);
     this.renderEnvironmentLayer(state);
   },
@@ -3079,10 +3363,92 @@ const GameEngine = {
   },
 
   /**
+   * Spawns glowing amber & cyan collision sparks at an impact contact point.
+   */
+  spawnCollisionSparks(x, y, nx, ny, count = 6, color = PALETTE.collisionAmber) {
+    const sparks = gameState.environment.collisionSparks;
+    for (let i = 0; i < count; i++) {
+      const slot = sparks.find((s) => !s.active) || sparks[0];
+      const spread = (i - (count - 1) * 0.5) * 0.45;
+      const baseAngle = Math.atan2(ny, nx) + spread;
+      const speed = 38 + (i % 3) * 18;
+      slot.active = true;
+      slot.x = x;
+      slot.y = y;
+      slot.vx = Math.cos(baseAngle) * speed;
+      slot.vy = Math.sin(baseAngle) * speed;
+      slot.radius = 1.6 + (i % 2) * 0.6;
+      slot.life = 0.42;
+      slot.maxLife = 0.42;
+      slot.color = i % 2 === 0 ? color : PALETTE.cyanBright;
+    }
+  },
+
+  /**
+   * Resolves circle-vs-circle overlap and applies smooth physical bounce/slide response.
+   */
+  resolveCircleCollision(player, objX, objY, objRadius, restitution = 0.42) {
+    const dx = player.x - objX;
+    const dy = player.y - objY;
+    const dist = Math.hypot(dx, dy);
+    const minDist = player.radius + objRadius;
+
+    if (dist >= minDist) {
+      return { collided: false, nx: 0, ny: 0, contactX: objX, contactY: objY };
+    }
+
+    const nx = dist > 0.0001 ? dx / dist : 1;
+    const ny = dist > 0.0001 ? dy / dist : 0;
+
+    // Separate objects completely so they never overlap
+    player.x = objX + nx * (minDist + 0.3);
+    player.y = objY + ny * (minDist + 0.3);
+
+    // Reflect inward normal velocity with smooth elastic restitution
+    const vDotN = player.vx * nx + player.vy * ny;
+    if (vDotN < 0) {
+      player.vx -= (1 + restitution) * vDotN * nx;
+      player.vy -= (1 + restitution) * vDotN * ny;
+    }
+
+    return {
+      collided: true,
+      nx,
+      ny,
+      contactX: objX + nx * objRadius,
+      contactY: objY + ny * objRadius,
+    };
+  },
+
+  /**
+   * Updates obstacle animations, cooldowns, and collision spark particles.
+   */
+  updateObstaclesAndSparks(deltaTime) {
+    for (const obs of gameState.entities.obstacles) {
+      obs.hitFlash = Math.max(0, obs.hitFlash - deltaTime * 2.4);
+      obs.wobble = Math.max(0, obs.wobble - deltaTime * 2.8);
+      obs.cooldown = Math.max(0, obs.cooldown - deltaTime);
+    }
+
+    for (const sp of gameState.environment.collisionSparks) {
+      if (!sp.active) continue;
+      sp.x += sp.vx * deltaTime;
+      sp.y += sp.vy * deltaTime;
+      sp.vx *= Math.exp(-4 * deltaTime);
+      sp.vy *= Math.exp(-4 * deltaTime);
+      sp.life -= deltaTime;
+      if (sp.life <= 0) {
+        sp.active = false;
+        sp.life = 0;
+      }
+    }
+  },
+
+  /**
    * Smoothly updates the fantasy fungal explorer:
    * - In PLAY mode: responsive WASD & Arrow 2D movement with smooth damping,
-   *   strict hyphae pathway corridor restriction (with smooth wall sliding),
-   *   and explicit 1000x600 canvas boundary clamping.
+   *   obstacle & vessel collision separation, strict hyphae pathway boundary
+   *   detection, and explicit 1000x600 canvas boundary clamping.
    * - On background screens: gentle autonomous hyphae circuit patrol.
    */
   updatePlayer(deltaTime) {
@@ -3090,6 +3456,13 @@ const GameEngine = {
     if (!player) return;
 
     player.boundaryFlash = Math.max(0, player.boundaryFlash - deltaTime * 2.8);
+    player.collisionFlash = Math.max(0, player.collisionFlash - deltaTime * 2.6);
+    if (player.boundaryContact) {
+      player.boundaryContact.alpha = Math.max(
+        0,
+        player.boundaryContact.alpha - deltaTime * 3.2
+      );
+    }
 
     if (gameState.currentState === GAME_STATES.PLAY) {
       const inputVec = this.getMovementInput();
@@ -3107,35 +3480,92 @@ const GameEngine = {
         player.vy = 0;
       }
 
-      // Candidate position clamped strictly within canvas bounds first
-      const rawX = player.x + player.vx * deltaTime;
-      const rawY = player.y + player.vy * deltaTime;
-      const canvasClamped = clampToCanvas(rawX, rawY);
+      // Advance candidate position
+      player.x += player.vx * deltaTime;
+      player.y += player.vy * deltaTime;
 
-      // Constrain strictly inside the glowing hyphae pathways & junction hubs
-      const pathConstrained = constrainToHyphaePath(canvasClamped.x, canvasClamped.y);
-      const finalClamped = clampToCanvas(pathConstrained.x, pathConstrained.y);
+      // Multi-pass collision & boundary solver to prevent any overlapping objects
+      let hitAnyPathBoundary = false;
+      let lastPathConstraint = null;
+      let hitCanvasEdge = false;
 
-      player.x = finalClamped.x;
-      player.y = finalClamped.y;
-
-      // Smooth wall-sliding: strip outward normal velocity when touching a path boundary
-      if (pathConstrained.hitBoundary) {
-        const vDotN =
-          player.vx * pathConstrained.normalX + player.vy * pathConstrained.normalY;
-        if (vDotN > 0) {
-          player.vx -= vDotN * pathConstrained.normalX;
-          player.vy -= vDotN * pathConstrained.normalY;
+      for (let pass = 0; pass < 2; pass++) {
+        // 1. Player vs. Pathway Obstacles
+        for (const obs of gameState.entities.obstacles) {
+          const res = this.resolveCircleCollision(player, obs.x, obs.y, obs.radius, 0.45);
+          if (res.collided) {
+            player.collisionFlash = 1;
+            obs.hitFlash = 1;
+            obs.wobble = 1;
+            if (obs.cooldown <= 0) {
+              obs.cooldown = 0.25;
+              player.collisionCount += 1;
+              this.spawnCollisionSparks(
+                res.contactX,
+                res.contactY,
+                res.nx,
+                res.ny,
+                7,
+                PALETTE.collisionAmber
+              );
+            }
+          }
         }
-        if (inputVec) {
-          player.boundaryFlash = Math.max(player.boundaryFlash, 0.75);
+
+        // 2. Player vs. Clepsydra Vessels (prevents overlapping vessel pedestals)
+        for (const vessel of gameState.entities.clepsydraVessels) {
+          const res = this.resolveCircleCollision(
+            player,
+            vessel.x,
+            vessel.y,
+            vessel.width * 0.45,
+            0.35
+          );
+          if (res.collided) {
+            player.collisionFlash = Math.max(player.collisionFlash, 0.7);
+            vessel.surfaceRippleAlpha = Math.max(vessel.surfaceRippleAlpha, 0.65);
+            vessel.surfaceRippleWidth = Math.max(vessel.surfaceRippleWidth, 3);
+          }
+        }
+
+        // 3. Player vs. Pathway Boundary
+        const pathConstrained = constrainToHyphaePath(player.x, player.y);
+        player.x = pathConstrained.x;
+        player.y = pathConstrained.y;
+        if (pathConstrained.hitBoundary) {
+          hitAnyPathBoundary = true;
+          lastPathConstraint = pathConstrained;
+          const vDotN =
+            player.vx * pathConstrained.normalX + player.vy * pathConstrained.normalY;
+          if (vDotN > 0) {
+            player.vx -= vDotN * pathConstrained.normalX;
+            player.vy -= vDotN * pathConstrained.normalY;
+          }
+        }
+
+        // 4. Player vs. Canvas Boundary
+        const canvasClamped = clampToCanvas(player.x, player.y);
+        player.x = canvasClamped.x;
+        player.y = canvasClamped.y;
+        if (canvasClamped.clamped) {
+          hitCanvasEdge = true;
         }
       }
-      if (canvasClamped.clamped || finalClamped.clamped) {
-        if (finalClamped.x <= GAME_CONFIG.playerBounds.minX || finalClamped.x >= GAME_CONFIG.playerBounds.maxX) {
+
+      if (hitAnyPathBoundary && lastPathConstraint && (inputVec || player.speed > 18)) {
+        player.boundaryFlash = Math.max(player.boundaryFlash, 0.85);
+        player.boundaryContact.x = lastPathConstraint.contactX;
+        player.boundaryContact.y = lastPathConstraint.contactY;
+        player.boundaryContact.nx = lastPathConstraint.normalX;
+        player.boundaryContact.ny = lastPathConstraint.normalY;
+        player.boundaryContact.alpha = 1;
+      }
+
+      if (hitCanvasEdge) {
+        if (player.x <= GAME_CONFIG.playerBounds.minX || player.x >= GAME_CONFIG.playerBounds.maxX) {
           player.vx = 0;
         }
-        if (finalClamped.y <= GAME_CONFIG.playerBounds.minY || finalClamped.y >= GAME_CONFIG.playerBounds.maxY) {
+        if (player.y <= GAME_CONFIG.playerBounds.minY || player.y >= GAME_CONFIG.playerBounds.maxY) {
           player.vy = 0;
         }
         player.boundaryFlash = 1;
@@ -3275,6 +3705,7 @@ const GameEngine = {
 
     this.updateSiphons(deltaTime);
     this.updateClepsydraVessels(deltaTime);
+    this.updateObstaclesAndSparks(deltaTime);
     this.updatePlayer(deltaTime);
     this.updateClickFeedback(deltaTime);
 
