@@ -1,10 +1,10 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 12: Keyboard Controls & Boundary Restrictions
- * Implements responsive Arrow & WASD keyboard controls with smooth 2D
- * acceleration/deceleration, strict hyphae pathway boundary restrictions,
- * and canvas-bounds clamping so the fungal explorer moves smoothly without errors.
+ * Hyphae Network Clepsydra — Phase 13: Mouse Interaction
+ * Adds smooth mouse hover & click interactions with clickable water siphons,
+ * interactive clepsydra vessels, junction hubs, and glowing cyan/blue click
+ * feedback, working seamlessly alongside WASD/Arrow keyboard controls.
  */
 
 const GAME_CONFIG = {
@@ -143,6 +143,8 @@ const CEILING_VEINS = [
 const SIPHON_SYSTEMS = [
   {
     id: "left-siphon",
+    label: "WEST SIPHON",
+    linkedVessels: ["west-vessel", "north-vessel"],
     funnel: { x: 132, y: 92, width: 34, height: 22 },
     nozzle: { x: 64, y: 392 },
     basin: { x: 64, y: 428, width: 46, height: 34 },
@@ -156,6 +158,8 @@ const SIPHON_SYSTEMS = [
   },
   {
     id: "right-siphon",
+    label: "EAST SIPHON",
+    linkedVessels: ["east-vessel", "gate-vessel"],
     funnel: { x: 868, y: 92, width: 34, height: 22 },
     nozzle: { x: 936, y: 392 },
     basin: { x: 936, y: 428, width: 46, height: 34 },
@@ -724,6 +728,9 @@ function createClepsydraVessels() {
       surfaceRippleAlpha: 0,
       surfaceRippleWidth: 2,
       isHovered: false,
+      hoverGlow: 0,
+      clickPulse: 0,
+      clickGlow: 0,
       phase: cfg.phase,
       dripY: cfg.y - cfg.height * 0.5 - 10 + idx * 4,
       dripProgress: idx * 0.25,
@@ -755,6 +762,11 @@ function createSiphonState() {
       lut,
       pipeDroplets,
       flowOffset: sysIdx * 12,
+      isHovered: false,
+      hoverGlow: 0,
+      pulseBoost: 0,
+      surgeProgress: -1,
+      clickGlow: 0,
       nozzleDrip: {
         active: true,
         swell: sysIdx * 0.45,
@@ -778,6 +790,42 @@ function createSiphonState() {
       ],
     };
   });
+}
+
+function createClickBursts(count) {
+  const bursts = [];
+  for (let i = 0; i < count; i++) {
+    bursts.push({
+      active: false,
+      x: 0,
+      y: 0,
+      radius: 4,
+      maxRadius: 34,
+      alpha: 0,
+      color: PALETTE.cyanBright,
+      label: "",
+      floatY: 0,
+    });
+  }
+  return bursts;
+}
+
+function createTransferPulses(count) {
+  const pulses = [];
+  for (let i = 0; i < count; i++) {
+    pulses.push({
+      active: false,
+      startX: 0,
+      startY: 0,
+      targetVesselId: null,
+      targetX: 0,
+      targetY: 0,
+      progress: 0,
+      speed: 2.2,
+      amount: 0.08,
+    });
+  }
+  return pulses;
 }
 
 function createGroveParticles(count) {
@@ -805,7 +853,7 @@ function createGroveParticles(count) {
  * Central game state environment initialized for Phase 09 and future phases.
  */
 const gameState = {
-  phase: "fungal-explorer",
+  phase: "mouse-interaction",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -822,6 +870,8 @@ const gameState = {
     pulsePhase: 0,
     particles: createGroveParticles(38),
     siphons: createSiphonState(),
+    clickBursts: createClickBursts(12),
+    transferPulses: createTransferPulses(8),
   },
   loop: {
     isInitialized: false,
@@ -850,6 +900,14 @@ const gameState = {
   },
   input: {
     heldDirections: new Set(),
+    pointer: {
+      active: false,
+      x: 500,
+      y: 300,
+      smoothX: 500,
+      smoothY: 300,
+      hoverType: null,
+    },
   },
 };
 
@@ -1499,6 +1557,9 @@ const CanvasRenderer = {
         surfaceRippleAlpha,
         surfaceRippleWidth,
         isHovered,
+        hoverGlow,
+        clickPulse,
+        clickGlow,
         phase,
         bubbles,
       } = vessel;
@@ -1516,22 +1577,43 @@ const CanvasRenderer = {
       const bandHeight = Math.max(4, bandBottomY - bandTopY);
 
       ctx.save();
+      if (clickPulse > 0.005) {
+        const scale = 1 + Math.sin(clickPulse * Math.PI) * 0.07;
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.translate(-x, -y);
+      }
 
       // 1. Ground bioluminescent blue/cyan aura beneath vessel pedestal
-      const auraRadius = width * (1.3 + matchProgress * 0.35);
+      const auraRadius = width * (1.3 + matchProgress * 0.35 + hoverGlow * 0.25 + clickGlow * 0.3);
       const aura = ctx.createRadialGradient(x, bottomY + 2, 2, x, bottomY + 2, auraRadius);
       aura.addColorStop(
         0,
-        isMatched
-          ? "rgba(56, 189, 248, 0.44)"
-          : "rgba(34, 211, 238, 0.24)"
+        isMatched || clickGlow > 0.2
+          ? "rgba(56, 189, 248, 0.48)"
+          : hoverGlow > 0.1
+            ? "rgba(103, 232, 249, 0.38)"
+            : "rgba(34, 211, 238, 0.24)"
       );
-      aura.addColorStop(0.55, "rgba(37, 99, 235, 0.14)");
+      aura.addColorStop(0.55, "rgba(37, 99, 235, 0.16)");
       aura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
       ctx.ellipse(x, bottomY + 3, auraRadius * 0.9, 12, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Smooth interactive hover ring around vessel when pointed at
+      if (hoverGlow > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = hoverGlow * 0.72;
+        ctx.strokeStyle = PALETTE.cyanBright;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.ellipse(x, bottomY + 2, width * 0.68, 9, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Expanding cyan-blue resonance shockwave when entering target match
       if (matchBurstAlpha > 0.01) {
@@ -1826,20 +1908,74 @@ const CanvasRenderer = {
     const elapsed = state.loop.totalElapsed;
 
     for (const siphon of state.environment.siphons) {
-      const { config, lut, pipeDroplets, flowOffset, nozzleDrip, ceilingDrip, ripples, bubbles } =
-        siphon;
+      const {
+        config,
+        lut,
+        pipeDroplets,
+        flowOffset,
+        hoverGlow,
+        pulseBoost,
+        surgeProgress,
+        clickGlow,
+        nozzleDrip,
+        ceilingDrip,
+        ripples,
+        bubbles,
+      } = siphon;
+
+      // Interactive hover & click glow along the entire siphon conduit
+      if (hoverGlow > 0.02 || clickGlow > 0.02) {
+        ctx.save();
+        ctx.lineCap = "round";
+        traceSegmentChain(ctx, config.segments);
+        ctx.strokeStyle = `rgba(103, 232, 249, ${Math.min(0.6, hoverGlow * 0.28 + clickGlow * 0.36)})`;
+        ctx.lineWidth = 22 + clickGlow * 6;
+        ctx.stroke();
+
+        // Highlight upper funnel and lower basin rim
+        ctx.strokeStyle = `rgba(186, 230, 253, ${Math.min(0.85, hoverGlow * 0.55 + clickGlow * 0.5)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(
+          config.funnel.x,
+          config.funnel.y + 4,
+          config.funnel.width * 0.58,
+          6,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(
+          config.basin.x,
+          config.basin.y,
+          config.basin.width * 0.58,
+          6.5,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+        ctx.restore();
+      }
 
       ctx.save();
       ctx.lineCap = "round";
       traceSegmentChain(ctx, config.segments);
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.24)";
-      ctx.lineWidth = 7;
+      ctx.strokeStyle =
+        pulseBoost > 0.05
+          ? `rgba(56, 189, 248, ${0.24 + pulseBoost * 0.28})`
+          : "rgba(56, 189, 248, 0.24)";
+      ctx.lineWidth = 7 + pulseBoost * 2.5;
       ctx.stroke();
 
       ctx.setLineDash([14, 16]);
       ctx.lineDashOffset = -flowOffset;
-      ctx.strokeStyle = "rgba(34, 211, 238, 0.55)";
-      ctx.lineWidth = 3.5;
+      ctx.strokeStyle =
+        pulseBoost > 0.05 ? PALETTE.waterMist : "rgba(34, 211, 238, 0.55)";
+      ctx.lineWidth = 3.5 + pulseBoost * 1.2;
       ctx.stroke();
       ctx.restore();
 
@@ -1849,10 +1985,32 @@ const CanvasRenderer = {
           ctx,
           sample.x,
           sample.y,
-          drop.size,
+          drop.size + pulseBoost * 0.8,
           sample.angle,
           drop.isBlueAccent
         );
+      }
+
+      // High-velocity glowing cyan surge orb racing down the pipe on click
+      if (surgeProgress >= 0 && surgeProgress <= 1) {
+        const surgePt = samplePipeLut(lut, surgeProgress);
+        ctx.save();
+        const orbGrad = ctx.createRadialGradient(
+          surgePt.x,
+          surgePt.y,
+          1,
+          surgePt.x,
+          surgePt.y,
+          16
+        );
+        orbGrad.addColorStop(0, "#ffffff");
+        orbGrad.addColorStop(0.45, "rgba(103, 232, 249, 0.85)");
+        orbGrad.addColorStop(1, "rgba(59, 130, 246, 0)");
+        ctx.fillStyle = orbGrad;
+        ctx.beginPath();
+        ctx.arc(surgePt.x, surgePt.y, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
 
       this.drawWaterDroplet(
@@ -2346,6 +2504,97 @@ const CanvasRenderer = {
     ctx.restore();
   },
 
+  /**
+   * Renders glowing water transfer pulses from clicked siphons to linked vessels,
+   * smooth pointer hover reticle, and click ripple/burst feedback.
+   */
+  renderClickFeedbackLayer(state) {
+    const ctx = this.ctx;
+
+    // 1. Transfer pulses traveling from clicked siphons to linked clepsydra vessels
+    for (const pulse of state.environment.transferPulses) {
+      if (!pulse.active) continue;
+      const t = pulse.progress;
+      const arcLift = Math.sin(t * Math.PI) * -28;
+      const px = pulse.startX + (pulse.targetX - pulse.startX) * t;
+      const py = pulse.startY + (pulse.targetY - pulse.startY) * t + arcLift;
+      const angle = Math.atan2(
+        pulse.targetY - pulse.startY + Math.cos(t * Math.PI) * -28 * Math.PI,
+        pulse.targetX - pulse.startX
+      );
+      this.drawWaterDroplet(ctx, px, py, 4.2, angle, true);
+    }
+
+    // 2. Expanding click burst rings, splash motes & feedback labels
+    ctx.save();
+    for (const burst of state.environment.clickBursts) {
+      if (!burst.active) continue;
+
+      ctx.globalAlpha = burst.alpha;
+      ctx.strokeStyle = burst.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(burst.x, burst.y, burst.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = burst.alpha * 0.55;
+      ctx.strokeStyle = PALETTE.waterSky;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(burst.x, burst.y, burst.radius * 0.58, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 6 tiny radial splash motes
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + burst.radius * 0.04;
+        const mx = burst.x + Math.cos(a) * burst.radius * 0.85;
+        const my = burst.y + Math.sin(a) * burst.radius * 0.85;
+        ctx.globalAlpha = burst.alpha * 0.85;
+        ctx.fillStyle = i % 2 === 0 ? PALETTE.cyanBright : PALETTE.waterBlue;
+        ctx.beginPath();
+        ctx.arc(mx, my, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (burst.label) {
+        ctx.globalAlpha = Math.min(1, burst.alpha * 1.3);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "700 10.5px 'Cascadia Mono', 'Consolas', monospace";
+        ctx.fillStyle = "#e0f2fe";
+        ctx.fillText(burst.label, burst.x, burst.y - 16 - burst.floatY);
+      }
+    }
+    ctx.restore();
+
+    // 3. Smooth damped cursor aura when hovering interactive game objects in PLAY mode
+    const ptr = state.input.pointer;
+    if (state.currentState === GAME_STATES.PLAY && ptr.active && ptr.hoverType) {
+      ctx.save();
+      const halo = ctx.createRadialGradient(
+        ptr.smoothX,
+        ptr.smoothY,
+        2,
+        ptr.smoothX,
+        ptr.smoothY,
+        20
+      );
+      halo.addColorStop(0, "rgba(103, 232, 249, 0.32)");
+      halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(ptr.smoothX, ptr.smoothY, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.72)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(ptr.smoothX, ptr.smoothY, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  },
+
   render(state) {
     if (!this.ctx) return;
     this.clear();
@@ -2353,6 +2602,7 @@ const CanvasRenderer = {
     this.renderSiphonLayer(state);
     this.renderClepsydraVessels(state);
     this.renderPlayer(state);
+    this.renderClickFeedbackLayer(state);
     this.renderEnvironmentLayer(state);
   },
 };
@@ -2430,7 +2680,7 @@ const GameEngine = {
         nextState === GAME_STATES.MENU
           ? "HOVER OR USE TAB / ↑ ↓ + ENTER"
           : nextState === GAME_STATES.PLAY
-            ? "WASD / ARROWS TO MOVE • CLICK VESSEL TO SURGE • ESC FOR MENU"
+            ? "WASD / ARROWS TO MOVE • CLICK VESSELS OR SIPHONS • ESC MENU"
             : "CLICK BACK OR PRESS ESC FOR MAIN MENU";
     }
 
@@ -2496,12 +2746,26 @@ const GameEngine = {
 
   updateSiphons(deltaTime) {
     const level = this.getCurrentLevel();
-    const speed = level.siphonSpeed || 0.24;
+    const baseSpeed = level.siphonSpeed || 0.24;
 
     for (const siphon of gameState.environment.siphons) {
       const { config, pipeDroplets, nozzleDrip, ceilingDrip, ripples, bubbles } = siphon;
 
-      siphon.flowOffset = (siphon.flowOffset + deltaTime * 68) % 30;
+      // Smooth hover glow & click boost decay
+      const hoverTarget = siphon.isHovered ? 1 : 0;
+      siphon.hoverGlow += (hoverTarget - siphon.hoverGlow) * (1 - Math.exp(-12 * deltaTime));
+      siphon.pulseBoost = Math.max(0, siphon.pulseBoost - deltaTime * 0.85);
+      siphon.clickGlow = Math.max(0, siphon.clickGlow - deltaTime * 1.4);
+
+      if (siphon.surgeProgress >= 0) {
+        siphon.surgeProgress += deltaTime * 1.55;
+        if (siphon.surgeProgress > 1) {
+          siphon.surgeProgress = -1;
+        }
+      }
+
+      const speed = baseSpeed * (1 + siphon.pulseBoost * 1.45);
+      siphon.flowOffset = (siphon.flowOffset + deltaTime * (68 + siphon.pulseBoost * 110)) % 30;
       for (const drop of pipeDroplets) {
         drop.progress = (drop.progress + speed * deltaTime) % 1;
       }
@@ -2557,6 +2821,74 @@ const GameEngine = {
   },
 
   /**
+   * Spawns a glowing cyan/blue visual click feedback burst at (x, y).
+   */
+  spawnClickBurst(x, y, label = "", color = PALETTE.cyanBright) {
+    const slot =
+      gameState.environment.clickBursts.find((b) => !b.active) ||
+      gameState.environment.clickBursts[0];
+    slot.active = true;
+    slot.x = x;
+    slot.y = y;
+    slot.radius = 4;
+    slot.maxRadius = label ? 34 : 22;
+    slot.alpha = 0.95;
+    slot.color = color;
+    slot.label = label;
+    slot.floatY = 0;
+  },
+
+  /**
+   * Triggers a clickable water siphon pulse, accelerating pipe droplets and
+   * launching glowing cyan/blue water transfer pulses into its linked vessels.
+   */
+  triggerSiphonClick(siphon, clickPoint = null) {
+    if (!siphon) return;
+
+    siphon.pulseBoost = 1;
+    siphon.clickGlow = 1;
+    siphon.surgeProgress = 0;
+
+    // Immediate nozzle drop & basin ripple reaction
+    const { config, ripples, nozzleDrip } = siphon;
+    nozzleDrip.falling = true;
+    nozzleDrip.y = config.nozzle.y + 8;
+    nozzleDrip.vy = 95;
+
+    const rippleSlot = ripples.find((r) => !r.active) || ripples[0];
+    rippleSlot.active = true;
+    rippleSlot.radius = 3;
+    rippleSlot.alpha = 0.95;
+
+    const burstX = clickPoint ? clickPoint.x : config.joint.x;
+    const burstY = clickPoint ? clickPoint.y : config.joint.y;
+    this.spawnClickBurst(burstX, burstY, "SIPHON PULSE", PALETTE.waterSky);
+
+    // Channel glowing water transfer pulses to linked clepsydra vessels
+    const startX = config.basin.x;
+    const startY = config.basin.y + 10;
+    for (const vesselId of config.linkedVessels || []) {
+      const targetVessel = gameState.entities.clepsydraVessels.find(
+        (v) => v.id === vesselId
+      );
+      if (!targetVessel) continue;
+
+      const slot =
+        gameState.environment.transferPulses.find((p) => !p.active) ||
+        gameState.environment.transferPulses[0];
+      slot.active = true;
+      slot.startX = startX;
+      slot.startY = startY;
+      slot.targetVesselId = targetVessel.id;
+      slot.targetX = targetVessel.x;
+      slot.targetY = targetVessel.y - targetVessel.height * 0.45;
+      slot.progress = 0;
+      slot.speed = 2.0;
+      slot.amount = 0.08;
+    }
+  },
+
+  /**
    * Returns whether a vessel's current water level falls within its target marker band.
    */
   isVesselLevelMatched(vessel) {
@@ -2564,9 +2896,9 @@ const GameEngine = {
   },
 
   /**
-   * Injects a smooth cyan-blue water surge into a clicked vessel and triggers a ripple.
+   * Injects a smooth cyan-blue water surge into a clicked vessel with visual feedback.
    */
-  surgeVesselWater(vessel, amount = 0.14) {
+  surgeVesselWater(vessel, amount = 0.14, clickPoint = null, label = "+SURGE") {
     if (!vessel) return;
     vessel.matchHoldTimer = 0;
     vessel.fillDirection = 1;
@@ -2576,11 +2908,59 @@ const GameEngine = {
     }
     vessel.surfaceRippleAlpha = 0.95;
     vessel.surfaceRippleWidth = 4;
+    vessel.clickPulse = 1;
+    vessel.clickGlow = 1;
+
+    const fx = clickPoint ? clickPoint.x : vessel.x;
+    const fy = clickPoint ? clickPoint.y : vessel.y;
+    const matchedNow = this.isVesselLevelMatched(vessel);
+    this.spawnClickBurst(
+      fx,
+      fy,
+      matchedNow ? "MATCH!" : label,
+      matchedNow ? "#e0f2fe" : PALETTE.cyanBright
+    );
+  },
+
+  /**
+   * Animates smooth mouse feedback bursts, transfer pulses, and cursor smoothing.
+   */
+  updateClickFeedback(deltaTime) {
+    const ptr = gameState.input.pointer;
+    const ptrBlend = 1 - Math.exp(-18 * deltaTime);
+    ptr.smoothX += (ptr.x - ptr.smoothX) * ptrBlend;
+    ptr.smoothY += (ptr.y - ptr.smoothY) * ptrBlend;
+
+    for (const burst of gameState.environment.clickBursts) {
+      if (!burst.active) continue;
+      burst.radius += deltaTime * 54;
+      burst.floatY += deltaTime * 20;
+      burst.alpha -= deltaTime * 1.55;
+      if (burst.alpha <= 0 || burst.radius >= burst.maxRadius + 14) {
+        burst.active = false;
+        burst.alpha = 0;
+      }
+    }
+
+    for (const pulse of gameState.environment.transferPulses) {
+      if (!pulse.active) continue;
+      pulse.progress += pulse.speed * deltaTime;
+      if (pulse.progress >= 1) {
+        pulse.active = false;
+        pulse.progress = 0;
+        const target = gameState.entities.clepsydraVessels.find(
+          (v) => v.id === pulse.targetVesselId
+        );
+        if (target) {
+          this.surgeVesselWater(target, pulse.amount, null, "+SIPHON");
+        }
+      }
+    }
   },
 
   /**
    * Animates dynamic water filling, smooth surface interpolation,
-   * target level matching detection, ripples, and micro-bubbles in clepsydra vessels.
+   * target level matching detection, hover/click glows, ripples, and bubbles.
    */
   updateClepsydraVessels(deltaTime) {
     const level = this.getCurrentLevel();
@@ -2590,6 +2970,11 @@ const GameEngine = {
     for (const vessel of gameState.entities.clepsydraVessels) {
       vessel.tolerance = level.matchTolerance;
       const rate = baseFillRate * (vessel.rateFactor || 1);
+
+      const hoverTarget = vessel.isHovered ? 1 : 0;
+      vessel.hoverGlow += (hoverTarget - vessel.hoverGlow) * (1 - Math.exp(-12 * deltaTime));
+      vessel.clickPulse = Math.max(0, vessel.clickPulse - deltaTime * 3.4);
+      vessel.clickGlow = Math.max(0, vessel.clickGlow - deltaTime * 1.6);
 
       // Dynamic water filling & smooth cycle (brief resonant hold when target is matched)
       if (vessel.matchHoldTimer > 0) {
@@ -2891,6 +3276,7 @@ const GameEngine = {
     this.updateSiphons(deltaTime);
     this.updateClepsydraVessels(deltaTime);
     this.updatePlayer(deltaTime);
+    this.updateClickFeedback(deltaTime);
 
     if (timer.isTicking) {
       timer.elapsed += deltaTime;
@@ -3031,10 +3417,49 @@ function findVesselAtPoint(point) {
   return (
     gameState.entities.clepsydraVessels.find(
       (v) =>
-        point.x >= v.x - v.width * 0.8 &&
-        point.x <= v.x + v.width * 0.8 &&
+        point.x >= v.x - v.width * 0.85 &&
+        point.x <= v.x + v.width * 0.85 &&
         point.y >= v.y - v.height * 0.65 &&
         point.y <= v.y + v.height * 0.65
+    ) || null
+  );
+}
+
+function findSiphonAtPoint(point) {
+  if (!point) return null;
+  for (const siphon of gameState.environment.siphons) {
+    const { funnel, basin } = siphon.config;
+    // Check funnel intake
+    if (
+      Math.abs(point.x - funnel.x) <= funnel.width * 0.85 &&
+      point.y >= funnel.y - 10 &&
+      point.y <= funnel.y + funnel.height + 12
+    ) {
+      return siphon;
+    }
+    // Check lower glass catch basin
+    if (
+      Math.abs(point.x - basin.x) <= basin.width * 0.72 &&
+      point.y >= basin.y - 10 &&
+      point.y <= basin.y + basin.height + 12
+    ) {
+      return siphon;
+    }
+    // Check along curved siphon pipe samples
+    for (const s of siphon.lut.samples) {
+      if (Math.hypot(point.x - s.x, point.y - s.y) <= 20) {
+        return siphon;
+      }
+    }
+  }
+  return null;
+}
+
+function findNodeAtPoint(point) {
+  if (!point) return null;
+  return (
+    NETWORK_NODES.find(
+      (n) => n.radius > 0 && Math.hypot(point.x - n.x, point.y - n.y) <= n.radius + 8
     ) || null
   );
 }
@@ -3044,29 +3469,85 @@ function handleCanvasPointerMove(event) {
     handleCanvasPointerLeave();
     return;
   }
+
   const point = getLogicalCanvasPoint(event);
-  const hovered = findVesselAtPoint(point);
-  for (const vessel of gameState.entities.clepsydraVessels) {
-    vessel.isHovered = vessel === hovered;
+  if (!point) return;
+
+  const ptr = gameState.input.pointer;
+  if (!ptr.active) {
+    ptr.smoothX = point.x;
+    ptr.smoothY = point.y;
   }
+  ptr.active = true;
+  ptr.x = point.x;
+  ptr.y = point.y;
+
+  const hoveredVessel = findVesselAtPoint(point);
+  const hoveredSiphon = hoveredVessel ? null : findSiphonAtPoint(point);
+  const hoveredNode = !hoveredVessel && !hoveredSiphon ? findNodeAtPoint(point) : null;
+
+  for (const vessel of gameState.entities.clepsydraVessels) {
+    vessel.isHovered = vessel === hoveredVessel;
+  }
+  for (const siphon of gameState.environment.siphons) {
+    siphon.isHovered = siphon === hoveredSiphon;
+  }
+
+  ptr.hoverType = hoveredVessel
+    ? "vessel"
+    : hoveredSiphon
+      ? "siphon"
+      : hoveredNode
+        ? "node"
+        : null;
+
   if (CanvasRenderer.canvas) {
-    CanvasRenderer.canvas.style.cursor = hovered ? "pointer" : "default";
+    CanvasRenderer.canvas.style.cursor = ptr.hoverType ? "pointer" : "default";
   }
 }
 
 function handleCanvasPointerDown(event) {
   if (gameState.currentState !== GAME_STATES.PLAY) return;
-  const point = getLogicalCanvasPoint(event);
-  const clicked = findVesselAtPoint(point);
-  if (clicked) {
-    GameEngine.surgeVesselWater(clicked, 0.14);
+
+  // Keep keyboard movement focus clean when clicking inside the canvas
+  if (document.activeElement && typeof document.activeElement.blur === "function") {
+    document.activeElement.blur();
   }
+
+  const point = getLogicalCanvasPoint(event);
+  if (!point) return;
+
+  const clickedVessel = findVesselAtPoint(point);
+  if (clickedVessel) {
+    GameEngine.surgeVesselWater(clickedVessel, 0.14, point);
+    return;
+  }
+
+  const clickedSiphon = findSiphonAtPoint(point);
+  if (clickedSiphon) {
+    GameEngine.triggerSiphonClick(clickedSiphon, point);
+    return;
+  }
+
+  const clickedNode = findNodeAtPoint(point);
+  if (clickedNode) {
+    GameEngine.spawnClickBurst(clickedNode.x, clickedNode.y, "NEXUS PULSE", clickedNode.color);
+    return;
+  }
+
+  // Subtle ambient click ripple anywhere on canvas for responsive mouse feedback
+  GameEngine.spawnClickBurst(point.x, point.y, "", PALETTE.glowCyan);
 }
 
 function handleCanvasPointerLeave() {
   for (const vessel of gameState.entities.clepsydraVessels) {
     vessel.isHovered = false;
   }
+  for (const siphon of gameState.environment.siphons) {
+    siphon.isHovered = false;
+  }
+  gameState.input.pointer.active = false;
+  gameState.input.pointer.hoverType = null;
   if (CanvasRenderer.canvas) {
     CanvasRenderer.canvas.style.cursor = "default";
   }
