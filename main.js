@@ -1,10 +1,11 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 15: Player Animation Enhancements
- * Upgrades the Fantasy Fungal Explorer with smooth running & idle animations,
- * 2D movement-direction animation (directional lean, eye tracking, scarf trail),
- * footstep & walking spore particle effects, and layered glowing effects.
+ * Hyphae Network Clepsydra — Phase 16: Clepsydra Alignment Mechanics
+ * Implements interactive vessel alignment (mouse click & proximity Space/E key),
+ * target water level indicators, accurate alignment detection, emerald/cyan
+ * success & coral/amber failure feedback, and smooth visual effects working
+ * seamlessly with existing keyboard and mouse controls.
  */
 
 const GAME_CONFIG = {
@@ -850,10 +851,16 @@ function createClepsydraVessels() {
       maxFill: 0.92,
       fillDirection: 1,
       isMatched,
+      isAligned: false,
+      alignmentStatus: "pending", // "pending" | "success" | "fail"
       matchProgress: isMatched ? 1 : 0,
       matchHoldTimer: 0,
       matchBurstAlpha: 0,
       matchBurstRadius: cfg.width * 0.5,
+      successFlash: 0,
+      failFlash: 0,
+      failShake: 0,
+      isProximityTarget: false,
       surfaceRippleAlpha: 0,
       surfaceRippleWidth: 2,
       isHovered: false,
@@ -984,7 +991,7 @@ function createGroveParticles(count) {
 const initialVessels = createClepsydraVessels();
 
 const gameState = {
-  phase: "player-animation",
+  phase: "clepsydra-alignment",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -1029,6 +1036,8 @@ const gameState = {
     clepsydraVessels: initialVessels,
     obstacles: createObstacles(initialVessels),
     matchedVesselsCount: 0,
+    alignedVesselsCount: 0,
+    circuitResetTimer: 0,
     spores: [],
   },
   input: {
@@ -1684,9 +1693,14 @@ const CanvasRenderer = {
         targetLevel,
         tolerance,
         isMatched,
+        isAligned,
         matchProgress,
         matchBurstAlpha,
         matchBurstRadius,
+        successFlash,
+        failFlash,
+        failShake,
+        isProximityTarget,
         surfaceRippleAlpha,
         surfaceRippleWidth,
         isHovered,
@@ -1697,6 +1711,8 @@ const CanvasRenderer = {
         bubbles,
       } = vessel;
 
+      const shakeX = failShake > 0.01 ? Math.sin(elapsed * 58 + phase) * failShake * 3.5 : 0;
+      const vx = x + shakeX;
       const topY = y - height * 0.5;
       const bottomY = y + height * 0.5;
       const usableHeight = height - 8;
@@ -1712,51 +1728,60 @@ const CanvasRenderer = {
       ctx.save();
       if (clickPulse > 0.005) {
         const scale = 1 + Math.sin(clickPulse * Math.PI) * 0.07;
-        ctx.translate(x, y);
+        ctx.translate(vx, y);
         ctx.scale(scale, scale);
-        ctx.translate(-x, -y);
+        ctx.translate(-vx, -y);
       }
 
-      // 1. Ground bioluminescent blue/cyan aura beneath vessel pedestal
-      const auraRadius = width * (1.3 + matchProgress * 0.35 + hoverGlow * 0.25 + clickGlow * 0.3);
-      const aura = ctx.createRadialGradient(x, bottomY + 2, 2, x, bottomY + 2, auraRadius);
-      aura.addColorStop(
-        0,
-        isMatched || clickGlow > 0.2
-          ? "rgba(56, 189, 248, 0.48)"
-          : hoverGlow > 0.1
-            ? "rgba(103, 232, 249, 0.38)"
-            : "rgba(34, 211, 238, 0.24)"
-      );
-      aura.addColorStop(0.55, "rgba(37, 99, 235, 0.16)");
+      // 1. Ground bioluminescent aura (emerald on aligned, coral on failure, cyan when ready)
+      const auraRadius =
+        width * (1.3 + (isAligned ? 0.45 : matchProgress * 0.35) + hoverGlow * 0.25 + clickGlow * 0.3);
+      const aura = ctx.createRadialGradient(vx, bottomY + 2, 2, vx, bottomY + 2, auraRadius);
+      if (failFlash > 0.15) {
+        aura.addColorStop(0, `rgba(251, 113, 133, ${0.52 * failFlash})`);
+        aura.addColorStop(0.55, `rgba(251, 191, 36, ${0.22 * failFlash})`);
+      } else if (isAligned || successFlash > 0.15) {
+        aura.addColorStop(0, "rgba(74, 222, 128, 0.52)");
+        aura.addColorStop(0.55, "rgba(34, 211, 238, 0.26)");
+      } else {
+        aura.addColorStop(
+          0,
+          isMatched || clickGlow > 0.2
+            ? "rgba(56, 189, 248, 0.48)"
+            : hoverGlow > 0.1
+              ? "rgba(103, 232, 249, 0.38)"
+              : "rgba(34, 211, 238, 0.24)"
+        );
+        aura.addColorStop(0.55, "rgba(37, 99, 235, 0.16)");
+      }
       aura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.ellipse(x, bottomY + 3, auraRadius * 0.9, 12, 0, 0, Math.PI * 2);
+      ctx.ellipse(vx, bottomY + 3, auraRadius * 0.9, 12, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Smooth interactive hover ring around vessel when pointed at
-      if (hoverGlow > 0.02) {
+      // Smooth interactive hover or keyboard proximity ring around vessel
+      if (hoverGlow > 0.02 || (isProximityTarget && !isAligned)) {
         ctx.save();
-        ctx.globalAlpha = hoverGlow * 0.72;
-        ctx.strokeStyle = PALETTE.cyanBright;
-        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = Math.max(hoverGlow * 0.72, isProximityTarget ? 0.75 : 0);
+        ctx.strokeStyle = isProximityTarget ? PALETTE.accentGreen || PALETTE.glowGreen : PALETTE.cyanBright;
+        ctx.lineWidth = 1.6;
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
-        ctx.ellipse(x, bottomY + 2, width * 0.68, 9, 0, 0, Math.PI * 2);
+        ctx.ellipse(vx, bottomY + 2, width * 0.68, 9, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
-      // Expanding cyan-blue resonance shockwave when entering target match
+      // Expanding resonance shockwave on target alignment or match entry
       if (matchBurstAlpha > 0.01) {
         ctx.save();
         ctx.globalAlpha = matchBurstAlpha;
-        ctx.strokeStyle = PALETTE.cyanBright;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = isAligned ? PALETTE.particleGreen : PALETTE.cyanBright;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.ellipse(
-          x,
+          vx,
           y,
           matchBurstRadius,
           matchBurstRadius * 1.35,
@@ -1768,54 +1793,76 @@ const CanvasRenderer = {
         ctx.restore();
       }
 
-      // 2. Dark pedestal cradle with cyan/blue glowing rim
+      // 2. Dark pedestal cradle with status-colored glowing rim
       ctx.fillStyle = PALETTE.barkDark;
-      ctx.strokeStyle = isMatched ? PALETTE.cyanBright : PALETTE.waterSky;
-      ctx.lineWidth = isMatched ? 1.8 : 1.3;
+      ctx.strokeStyle =
+        failFlash > 0.2
+          ? PALETTE.collisionCoral
+          : isAligned
+            ? PALETTE.particleGreen
+            : isMatched
+              ? PALETTE.cyanBright
+              : PALETTE.waterSky;
+      ctx.lineWidth = isAligned || isMatched ? 1.8 : 1.3;
       ctx.beginPath();
-      ctx.ellipse(x, bottomY + 2, width * 0.46, 5.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(vx, bottomY + 2, width * 0.46, 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       // 3. Transparent glass container body
-      traceClepsydraVesselPath(ctx, x, y, width, height);
-      ctx.fillStyle = isHovered
-        ? "rgba(12, 42, 62, 0.44)"
-        : "rgba(7, 26, 40, 0.34)";
+      traceClepsydraVesselPath(ctx, vx, y, width, height);
+      ctx.fillStyle =
+        failFlash > 0.2
+          ? "rgba(88, 22, 38, 0.42)"
+          : isAligned
+            ? "rgba(8, 46, 42, 0.4)"
+            : isHovered
+              ? "rgba(12, 42, 62, 0.44)"
+              : "rgba(7, 26, 40, 0.34)";
       ctx.fill();
 
       // 4. Clipped interior: target tolerance zone, smooth animated cyan/blue water, ripples, bubbles
       ctx.save();
-      traceClepsydraVesselPath(ctx, x, y, width, height);
+      traceClepsydraVesselPath(ctx, vx, y, width, height);
       ctx.clip();
 
       // Target tolerance band highlighted inside the glass
-      ctx.fillStyle = isMatched
-        ? "rgba(103, 232, 249, 0.22)"
-        : "rgba(56, 189, 248, 0.12)";
-      ctx.fillRect(x - width, bandTopY, width * 2, bandHeight);
+      ctx.fillStyle =
+        failFlash > 0.2
+          ? "rgba(251, 113, 133, 0.24)"
+          : isAligned
+            ? "rgba(74, 222, 128, 0.24)"
+            : isMatched
+              ? "rgba(103, 232, 249, 0.26)"
+              : "rgba(56, 189, 248, 0.14)";
+      ctx.fillRect(vx - width, bandTopY, width * 2, bandHeight);
 
-      // Intake water trickle & falling droplet when dynamically filling
-      if (vessel.fillDirection === 1 && vessel.matchHoldTimer <= 0) {
+      // Intake water trickle & falling droplet when dynamically filling (stops once locked aligned)
+      if (!isAligned && vessel.fillDirection === 1 && vessel.matchHoldTimer <= 0) {
         const streamAlpha = 0.45 + 0.28 * Math.sin(elapsed * 5 + phase);
         ctx.strokeStyle = `rgba(56, 189, 248, ${streamAlpha})`;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(x, topY);
-        ctx.lineTo(x, waterSurfaceY + 2);
+        ctx.moveTo(vx, topY);
+        ctx.lineTo(vx, waterSurfaceY + 2);
         ctx.stroke();
 
         const dropSpan = Math.max(8, waterSurfaceY - topY - 6);
         const dropY = topY + 6 + vessel.dripProgress * dropSpan;
         ctx.beginPath();
-        ctx.arc(x, dropY, 2.2, 0, Math.PI * 2);
+        ctx.arc(vx, dropY, 2.2, 0, Math.PI * 2);
         ctx.fillStyle = PALETTE.waterMist;
         ctx.fill();
       }
 
       // Multi-stop cyan & blue water fill with dual-harmonic wave surface
       const waterGrad = ctx.createLinearGradient(0, waterSurfaceY, 0, bottomY + 4);
-      if (isMatched) {
+      if (isAligned) {
+        waterGrad.addColorStop(0, "rgba(167, 243, 208, 0.94)");
+        waterGrad.addColorStop(0.3, "rgba(34, 211, 238, 0.9)");
+        waterGrad.addColorStop(0.7, "rgba(56, 189, 248, 0.86)");
+        waterGrad.addColorStop(1, "rgba(14, 116, 144, 0.9)");
+      } else if (isMatched) {
         waterGrad.addColorStop(0, "rgba(165, 243, 252, 0.94)");
         waterGrad.addColorStop(0.28, "rgba(34, 211, 238, 0.88)");
         waterGrad.addColorStop(0.68, "rgba(56, 189, 248, 0.84)");
@@ -1829,42 +1876,44 @@ const CanvasRenderer = {
 
       ctx.fillStyle = waterGrad;
       ctx.beginPath();
-      ctx.moveTo(x - width, waterSurfaceY);
+      ctx.moveTo(vx - width, waterSurfaceY);
       for (let wx = -width; wx <= width; wx += 3) {
+        const waveAmp = isAligned ? 0.9 : 1.6;
         const wave =
-          Math.sin(wx * 0.22 + elapsed * 4.2 + phase) * 1.6 +
-          Math.cos(wx * 0.14 - elapsed * 2.8 + phase) * 0.8;
-        ctx.lineTo(x + wx, waterSurfaceY + wave);
+          Math.sin(wx * 0.22 + elapsed * 4.2 + phase) * waveAmp +
+          Math.cos(wx * 0.14 - elapsed * 2.8 + phase) * (waveAmp * 0.5);
+        ctx.lineTo(vx + wx, waterSurfaceY + wave);
       }
-      ctx.lineTo(x + width, bottomY + 8);
-      ctx.lineTo(x - width, bottomY + 8);
+      ctx.lineTo(vx + width, bottomY + 8);
+      ctx.lineTo(vx - width, bottomY + 8);
       ctx.closePath();
       ctx.fill();
 
       // Bright luminous cyan-blue meniscus edge
-      ctx.strokeStyle = isMatched ? "#ffffff" : PALETTE.waterMist;
+      ctx.strokeStyle = isAligned || isMatched ? "#ffffff" : PALETTE.waterMist;
       ctx.lineWidth = 1.9;
       ctx.beginPath();
       for (let wx = -width * 0.6; wx <= width * 0.6; wx += 3) {
+        const waveAmp = isAligned ? 0.9 : 1.6;
         const wave =
-          Math.sin(wx * 0.22 + elapsed * 4.2 + phase) * 1.6 +
-          Math.cos(wx * 0.14 - elapsed * 2.8 + phase) * 0.8;
+          Math.sin(wx * 0.22 + elapsed * 4.2 + phase) * waveAmp +
+          Math.cos(wx * 0.14 - elapsed * 2.8 + phase) * (waveAmp * 0.5);
         if (wx === -width * 0.6) {
-          ctx.moveTo(x + wx, waterSurfaceY + wave);
+          ctx.moveTo(vx + wx, waterSurfaceY + wave);
         } else {
-          ctx.lineTo(x + wx, waterSurfaceY + wave);
+          ctx.lineTo(vx + wx, waterSurfaceY + wave);
         }
       }
       ctx.stroke();
 
-      // Surface impact ripple when droplet lands or user surges water
+      // Surface impact ripple when droplet lands or user aligns/surges water
       if (surfaceRippleAlpha > 0.02) {
         ctx.save();
         ctx.globalAlpha = surfaceRippleAlpha;
-        ctx.strokeStyle = PALETTE.cyanBright;
+        ctx.strokeStyle = failFlash > 0.2 ? PALETTE.collisionCoral : PALETTE.cyanBright;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.ellipse(x, waterSurfaceY + 1, surfaceRippleWidth, 2.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(vx, waterSurfaceY + 1, surfaceRippleWidth, 2.5, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
@@ -1874,7 +1923,7 @@ const CanvasRenderer = {
         const bubbleSpan = Math.max(8, waterHeight - 4);
         const by = bottomY - 4 - b.progress * bubbleSpan;
         if (by > waterSurfaceY + 2) {
-          const bx = x + b.dx * width + Math.sin(elapsed * 3.2 + b.phase) * 1.5;
+          const bx = vx + b.dx * width + Math.sin(elapsed * 3.2 + b.phase) * 1.5;
           ctx.beginPath();
           ctx.arc(bx, by, b.r, 0, Math.PI * 2);
           ctx.fillStyle = "rgba(224, 242, 254, 0.84)";
@@ -1884,12 +1933,19 @@ const CanvasRenderer = {
 
       // Target level horizontal marker line inside glass
       ctx.save();
-      ctx.setLineDash(isMatched ? [] : [4, 3]);
-      ctx.strokeStyle = isMatched ? "#ffffff" : PALETTE.cyanBright;
-      ctx.lineWidth = isMatched ? 1.8 : 1.3;
+      ctx.setLineDash(isAligned || isMatched ? [] : [4, 3]);
+      ctx.strokeStyle =
+        failFlash > 0.2
+          ? PALETTE.collisionCoral
+          : isAligned
+            ? PALETTE.particleGreen
+            : isMatched
+              ? "#ffffff"
+              : PALETTE.cyanBright;
+      ctx.lineWidth = isAligned || isMatched ? 2 : 1.4;
       ctx.beginPath();
-      ctx.moveTo(x - width * 0.52, targetY);
-      ctx.lineTo(x + width * 0.52, targetY);
+      ctx.moveTo(vx - width * 0.52, targetY);
+      ctx.lineTo(vx + width * 0.52, targetY);
       ctx.stroke();
       ctx.restore();
 
@@ -1898,51 +1954,55 @@ const CanvasRenderer = {
       ctx.lineWidth = 2;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(x - width * 0.22, topY + height * 0.14);
-      ctx.quadraticCurveTo(x - width * 0.34, y - height * 0.15, x - width * 0.18, y - height * 0.04);
+      ctx.moveTo(vx - width * 0.22, topY + height * 0.14);
+      ctx.quadraticCurveTo(vx - width * 0.34, y - height * 0.15, vx - width * 0.18, y - height * 0.04);
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.moveTo(x - width * 0.2, y + height * 0.1);
-      ctx.quadraticCurveTo(x - width * 0.38, y + height * 0.26, x - width * 0.24, bottomY - height * 0.14);
+      ctx.moveTo(vx - width * 0.2, y + height * 0.1);
+      ctx.quadraticCurveTo(vx - width * 0.38, y + height * 0.26, vx - width * 0.24, bottomY - height * 0.14);
       ctx.stroke();
 
       ctx.restore();
 
-      // 5. Outer glowing cyan/blue vessel outline & collars
-      traceClepsydraVesselPath(ctx, x, y, width, height);
-      ctx.strokeStyle = isMatched
-        ? PALETTE.cyanBright
-        : isHovered
-          ? PALETTE.waterMist
-          : "rgba(56, 189, 248, 0.85)";
-      ctx.lineWidth = isMatched ? 2.2 : 1.6;
+      // 5. Outer glowing vessel outline & collars
+      traceClepsydraVesselPath(ctx, vx, y, width, height);
+      ctx.strokeStyle =
+        failFlash > 0.2
+          ? PALETTE.collisionCoral
+          : isAligned
+            ? PALETTE.particleGreen
+            : isMatched
+              ? PALETTE.cyanBright
+              : isHovered
+                ? PALETTE.waterMist
+                : "rgba(56, 189, 248, 0.85)";
+      ctx.lineWidth = isAligned || isMatched || failFlash > 0.2 ? 2.3 : 1.6;
       ctx.stroke();
 
       // Top rim ellipse
       ctx.beginPath();
-      ctx.ellipse(x, topY, width * 0.3, 3.2, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(34, 211, 238, 0.25)";
+      ctx.ellipse(vx, topY, width * 0.3, 3.2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = isAligned ? "rgba(74, 222, 128, 0.25)" : "rgba(34, 211, 238, 0.25)";
       ctx.fill();
-      ctx.strokeStyle = isMatched ? "#e0f2fe" : PALETTE.cyanBright;
+      ctx.strokeStyle = isAligned ? PALETTE.particleGreen : isMatched ? "#e0f2fe" : PALETTE.cyanBright;
       ctx.lineWidth = 1.4;
       ctx.stroke();
 
       // Pinched waist collar
       ctx.beginPath();
-      ctx.ellipse(x, y - height * 0.04, width * 0.24, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(vx, y - height * 0.04, width * 0.24, 3, 0, 0, Math.PI * 2);
       ctx.fillStyle = "#10283d";
       ctx.fill();
-      ctx.strokeStyle = isMatched ? PALETTE.cyanBright : PALETTE.waterSky;
+      ctx.strokeStyle = isAligned ? PALETTE.particleGreen : isMatched ? PALETTE.cyanBright : PALETTE.waterSky;
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
       // 6. Left-side Water-Level Indicator Gauge (vertical bar + ticks + live pointer + % readout)
-      const gaugeX = x - width * 0.5 - 10;
+      const gaugeX = vx - width * 0.5 - 10;
       const gaugeTop = waterBottomY - usableHeight;
       const gaugeBottom = waterBottomY;
 
-      // Gauge track background
       ctx.fillStyle = "rgba(6, 22, 36, 0.86)";
       ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
       ctx.lineWidth = 1;
@@ -1951,14 +2011,12 @@ const CanvasRenderer = {
       ctx.fill();
       ctx.stroke();
 
-      // Live cyan-to-blue fill bar inside gauge
       const gaugeGrad = ctx.createLinearGradient(0, waterSurfaceY, 0, gaugeBottom);
-      gaugeGrad.addColorStop(0, PALETTE.cyanBright);
+      gaugeGrad.addColorStop(0, isAligned ? PALETTE.particleGreen : PALETTE.cyanBright);
       gaugeGrad.addColorStop(1, PALETTE.waterBlue);
       ctx.fillStyle = gaugeGrad;
       ctx.fillRect(gaugeX - 1.5, waterSurfaceY, 3, Math.max(2, gaugeBottom - waterSurfaceY));
 
-      // Graduated quarter ticks along gauge
       ctx.strokeStyle = "rgba(186, 230, 253, 0.6)";
       ctx.lineWidth = 1;
       for (const frac of [0.25, 0.5, 0.75, 1.0]) {
@@ -1969,8 +2027,7 @@ const CanvasRenderer = {
         ctx.stroke();
       }
 
-      // Sliding live water-level pointer triangle
-      ctx.fillStyle = isMatched ? "#ffffff" : PALETTE.cyanBright;
+      ctx.fillStyle = isAligned ? PALETTE.particleGreen : isMatched ? "#ffffff" : PALETTE.cyanBright;
       ctx.beginPath();
       ctx.moveTo(gaugeX + 3.5, waterSurfaceY);
       ctx.lineTo(gaugeX + 8.5, waterSurfaceY - 3.5);
@@ -1978,22 +2035,21 @@ const CanvasRenderer = {
       ctx.closePath();
       ctx.fill();
 
-      // Live water-level percentage pill beside the gauge
       const pctText = `${Math.round(displayFillLevel * 100)}%`;
       ctx.font = "700 10px 'Cascadia Mono', 'Consolas', monospace";
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
       ctx.fillStyle = "rgba(5, 18, 30, 0.88)";
       ctx.fillRect(gaugeX - 36, waterSurfaceY - 7, 29, 14);
-      ctx.strokeStyle = isMatched ? PALETTE.cyanBright : "rgba(56, 189, 248, 0.65)";
+      ctx.strokeStyle = isAligned ? PALETTE.particleGreen : isMatched ? PALETTE.cyanBright : "rgba(56, 189, 248, 0.65)";
       ctx.lineWidth = 1;
       ctx.strokeRect(gaugeX - 36, waterSurfaceY - 7, 29, 14);
-      ctx.fillStyle = isMatched ? "#e0f2fe" : PALETTE.cyanBright;
+      ctx.fillStyle = isAligned ? "#bbf7d0" : isMatched ? "#e0f2fe" : PALETTE.cyanBright;
       ctx.fillText(pctText, gaugeX - 9, waterSurfaceY + 0.5);
 
       // 7. Right-side Target Level Marker brackets & TGT readout
-      const rightEdgeX = x + width * 0.5 + 3;
-      ctx.fillStyle = isMatched ? "#ffffff" : PALETTE.waterSky;
+      const rightEdgeX = vx + width * 0.5 + 3;
+      ctx.fillStyle = isAligned ? PALETTE.particleGreen : isMatched ? "#ffffff" : PALETTE.waterSky;
       ctx.beginPath();
       ctx.moveTo(rightEdgeX, targetY);
       ctx.lineTo(rightEdgeX + 6, targetY - 4);
@@ -2001,34 +2057,61 @@ const CanvasRenderer = {
       ctx.closePath();
       ctx.fill();
 
-      // Target marker tag
       const targetPctText = `T:${Math.round(targetLevel * 100)}%`;
       ctx.textAlign = "left";
       ctx.font = "700 9.5px 'Cascadia Mono', 'Consolas', monospace";
       ctx.fillStyle = "rgba(5, 18, 30, 0.88)";
       ctx.fillRect(rightEdgeX + 8, targetY - 7, 36, 14);
-      ctx.strokeStyle = isMatched ? "#e0f2fe" : "rgba(34, 211, 238, 0.65)";
+      ctx.strokeStyle = isAligned ? PALETTE.particleGreen : isMatched ? "#e0f2fe" : "rgba(34, 211, 238, 0.65)";
       ctx.lineWidth = 1;
       ctx.strokeRect(rightEdgeX + 8, targetY - 7, 36, 14);
-      ctx.fillStyle = isMatched ? "#ffffff" : PALETTE.waterMist;
+      ctx.fillStyle = isAligned ? "#bbf7d0" : isMatched ? "#ffffff" : PALETTE.waterMist;
       ctx.fillText(targetPctText, rightEdgeX + 10.5, targetY + 0.5);
 
-      // 8. Matching Level Detection badge above the vessel
-      if (matchProgress > 0.05) {
+      // 8. Alignment Status Badge above the vessel (ALIGNED ✓ / MISALIGNED / READY! / [SPACE])
+      let badgeLabel = "";
+      let badgeStroke = PALETTE.cyanBright;
+      let badgeFill = "rgba(8, 47, 73, 0.92)";
+      let badgeText = "#e0f2fe";
+      let badgeAlpha = 1;
+
+      if (isAligned) {
+        badgeLabel = "ALIGNED ✓";
+        badgeStroke = PALETTE.particleGreen;
+        badgeFill = "rgba(6, 46, 38, 0.94)";
+        badgeText = "#bbf7d0";
+      } else if (failFlash > 0.15) {
+        badgeLabel = "MISALIGNED";
+        badgeStroke = PALETTE.collisionCoral;
+        badgeFill = "rgba(69, 14, 28, 0.94)";
+        badgeText = "#fecdd3";
+        badgeAlpha = Math.min(1, failFlash * 1.4);
+      } else if (matchProgress > 0.25) {
+        badgeLabel = isProximityTarget ? "[SPACE] ALIGN" : "READY!";
+        badgeStroke = PALETTE.cyanBright;
+        badgeAlpha = matchProgress;
+      } else if (isProximityTarget) {
+        badgeLabel = "[SPACE]";
+        badgeStroke = PALETTE.glowGreen;
+        badgeAlpha = 0.85;
+      }
+
+      if (badgeLabel) {
         ctx.save();
-        ctx.globalAlpha = matchProgress;
+        ctx.globalAlpha = badgeAlpha;
         const badgeY = topY - 14;
-        ctx.fillStyle = "rgba(8, 47, 73, 0.92)";
-        ctx.strokeStyle = PALETTE.cyanBright;
+        const bw = badgeLabel.length > 8 ? 84 : 64;
+        ctx.fillStyle = badgeFill;
+        ctx.strokeStyle = badgeStroke;
         ctx.lineWidth = 1.2;
-        ctx.fillRect(x - 24, badgeY - 7, 48, 14);
-        ctx.strokeRect(x - 24, badgeY - 7, 48, 14);
+        ctx.fillRect(vx - bw * 0.5, badgeY - 7, bw, 14);
+        ctx.strokeRect(vx - bw * 0.5, badgeY - 7, bw, 14);
 
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.font = "700 9.5px 'Cascadia Mono', 'Consolas', monospace";
-        ctx.fillStyle = "#e0f2fe";
-        ctx.fillText("MATCH", x, badgeY + 0.5);
+        ctx.fillStyle = badgeText;
+        ctx.fillText(badgeLabel, vx, badgeY + 0.5);
         ctx.restore();
       }
 
@@ -2995,13 +3078,8 @@ const GameEngine = {
     gameState.timer.remaining = level.baseDuration;
     gameState.timer.elapsed = 0;
     gameState.timer.isTicking = false;
-
-    for (const vessel of gameState.entities.clepsydraVessels) {
-      vessel.tolerance = level.matchTolerance;
-      vessel.isMatched = Math.abs(vessel.fillLevel - vessel.targetLevel) <= vessel.tolerance;
-      vessel.matchProgress = vessel.isMatched ? 1 : 0;
-      vessel.matchHoldTimer = 0;
-    }
+    gameState.entities.circuitResetTimer = 0;
+    this.resetVesselAlignments(level);
 
     gameState.entities.player = createFungalExplorer();
 
@@ -3044,7 +3122,7 @@ const GameEngine = {
         nextState === GAME_STATES.MENU
           ? "HOVER OR USE TAB / ↑ ↓ + ENTER"
           : nextState === GAME_STATES.PLAY
-            ? "WASD / ARROWS TO MOVE • CLICK VESSELS OR SIPHONS • ESC MENU"
+            ? "WASD / ARROWS TO MOVE • SPACE / CLICK VESSEL TO ALIGN • CLICK SIPHONS • ESC MENU"
             : "CLICK BACK OR PRESS ESC FOR MAIN MENU";
     }
 
@@ -3080,12 +3158,13 @@ const GameEngine = {
     }
     if (domRefs.hudMatchValue) {
       const totalVessels = gameState.entities.clepsydraVessels.length;
-      const matchText = `${gameState.entities.matchedVesselsCount} / ${totalVessels}`;
+      const alignedCount = gameState.entities.alignedVesselsCount;
+      const matchText = `${alignedCount} / ${totalVessels}`;
       if (matchText !== domRefs.lastMatchText) {
         domRefs.hudMatchValue.textContent = matchText;
         domRefs.hudMatchValue.classList.toggle(
           "telemetry-value--matched",
-          gameState.entities.matchedVesselsCount === totalVessels
+          alignedCount === totalVessels && totalVessels > 0
         );
         domRefs.lastMatchText = matchText;
       }
