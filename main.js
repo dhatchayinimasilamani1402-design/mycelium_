@@ -1,12 +1,11 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 18: Gate Opening & Closing Mechanics
- * Implements animated mycelial sluice gates spanning outer hyphae pathways,
- * timed gate opening triggered by water-level alignment & harmonic matching,
- * automatic gate closing with warning countdowns, direct player gate
- * interaction (click, Space/E proximity, and barrier collision/passage),
- * and distinct emerald-cyan open vs. coral-amber closed visual states.
+ * Hyphae Network Clepsydra — Phase 20: Color-Coded Barrier System
+ * Implements red, amber, and cyan bioluminescent energy barriers across inner
+ * branching hyphae pathways with automatic color cycling, timed barrier
+ * activation, solid/passable player collision & bonus responses, multi-layer
+ * visual glowing effects, and full integration with drips, vessels, and gates.
  */
 
 const GAME_CONFIG = {
@@ -75,6 +74,12 @@ const PALETTE = {
   pipeGlass: "rgba(9, 30, 48, 0.78)",
   collisionAmber: "#fbbf24",
   collisionCoral: "#fb7185",
+  barrierRed: "#ef4444",
+  barrierRedBright: "#fca5a5",
+  barrierAmber: "#f59e0b",
+  barrierAmberBright: "#fde68a",
+  barrierCyan: "#22d3ee",
+  barrierCyanBright: "#a5f3fc",
 };
 
 const LEVELS = [
@@ -285,6 +290,95 @@ const GATE_LAYOUTS = [
     t: 0.5,
     alignOpenDuration: 10.0,
     matchOpenDuration: 5.5,
+  },
+];
+
+/**
+ * Phase 20: Color-coded barrier specifications (Red -> Amber -> Cyan cycling).
+ */
+const BARRIER_CYCLE_ORDER = Object.freeze(["red", "amber", "cyan"]);
+
+const BARRIER_COLOR_CONFIG = Object.freeze({
+  red: {
+    mode: "red",
+    label: "RED",
+    stroke: "#ef4444",
+    core: "#fecaca",
+    glowRgba: "rgba(239, 68, 68, 0.48)",
+    tintRgba: "rgba(127, 29, 29, 0.58)",
+    badgeBg: "rgba(69, 10, 10, 0.92)",
+    badgeText: "#fecaca",
+    duration: 3.2,
+    isBlocking: true,
+    restitution: 0.62,
+    scoreDelta: -15,
+  },
+  amber: {
+    mode: "amber",
+    label: "AMBER",
+    stroke: "#f59e0b",
+    core: "#fef3c7",
+    glowRgba: "rgba(245, 158, 11, 0.46)",
+    tintRgba: "rgba(120, 53, 15, 0.55)",
+    badgeBg: "rgba(69, 34, 6, 0.92)",
+    badgeText: "#fde68a",
+    duration: 2.2,
+    isBlocking: true,
+    restitution: 0.36,
+    scoreDelta: 0,
+  },
+  cyan: {
+    mode: "cyan",
+    label: "CYAN",
+    stroke: "#22d3ee",
+    core: "#e0f2fe",
+    glowRgba: "rgba(34, 211, 238, 0.46)",
+    tintRgba: "rgba(8, 51, 68, 0.4)",
+    badgeBg: "rgba(8, 47, 73, 0.92)",
+    badgeText: "#bae6fd",
+    duration: 3.4,
+    isBlocking: false,
+    restitution: 0,
+    scoreDelta: 50,
+  },
+});
+
+const BARRIER_LAYOUTS = [
+  {
+    id: "barrier-nw",
+    label: "NW BARRIER",
+    linkedVesselId: "west-vessel",
+    segmentId: "B1",
+    t: 0.5,
+    initialColorIndex: 0, // red
+    activationDelay: 0.6,
+  },
+  {
+    id: "barrier-ne",
+    label: "NE BARRIER",
+    linkedVesselId: "north-vessel",
+    segmentId: "B2",
+    t: 0.5,
+    initialColorIndex: 1, // amber
+    activationDelay: 1.0,
+  },
+  {
+    id: "barrier-sw",
+    label: "SW BARRIER",
+    linkedVesselId: "gate-vessel",
+    segmentId: "B3",
+    t: 0.5,
+    initialColorIndex: 2, // cyan
+    activationDelay: 1.4,
+  },
+  {
+    id: "barrier-se",
+    label: "SE BARRIER",
+    linkedVesselId: "east-vessel",
+    segmentId: "B4",
+    t: 0.5,
+    initialColorIndex: 0, // red
+    activationDelay: 1.8,
   },
 ];
 
@@ -996,6 +1090,58 @@ function createClepsydraGates() {
   });
 }
 
+/**
+ * Instantiates color-coded barrier entities across inner branch routes.
+ */
+function createColorCodedBarriers() {
+  return BARRIER_LAYOUTS.map((cfg, idx) => {
+    const segEntry = TRACK_NETWORK.segmentMap[cfg.segmentId];
+    const dist = segEntry.lut.totalLength * cfg.t;
+    const sample = sampleSegmentLut(segEntry.lut, dist);
+    const segHalfWidth = (segEntry.config.width || 24) * 0.5;
+    const dirX = Math.cos(sample.angle);
+    const dirY = Math.sin(sample.angle);
+    const initialMode = BARRIER_CYCLE_ORDER[cfg.initialColorIndex % BARRIER_CYCLE_ORDER.length];
+    const modeSpec = BARRIER_COLOR_CONFIG[initialMode];
+
+    return {
+      id: cfg.id,
+      label: cfg.label,
+      linkedVesselId: cfg.linkedVesselId,
+      segmentId: cfg.segmentId,
+      x: sample.x,
+      y: sample.y,
+      angle: sample.angle,
+      dirX,
+      dirY,
+      perpX: -dirY,
+      perpY: dirX,
+      halfSpan: segHalfWidth + 3,
+      thickness: 8,
+      initialColorIndex: cfg.initialColorIndex,
+      colorIndex: cfg.initialColorIndex % BARRIER_CYCLE_ORDER.length,
+      colorMode: initialMode,
+      cycleTimer: modeSpec.duration,
+      cycleDuration: modeSpec.duration,
+      activationDelay: cfg.activationDelay,
+      activationTimer: cfg.activationDelay,
+      isActivated: false,
+      activationProgress: 0,
+      activationPulse: 0,
+      shiftFlash: 0,
+      hitFlash: 0,
+      cooldown: 0,
+      isHovered: false,
+      hoverGlow: 0,
+      isProximityTarget: false,
+      playerInside: false,
+      passAwarded: false,
+      passCount: 0,
+      phase: idx * 0.9,
+    };
+  });
+}
+
 function createSiphonState() {
   return SIPHON_SYSTEMS.map((sys, sysIdx) => {
     const lut = buildPipeLut(sys.segments, 48);
@@ -1040,6 +1186,58 @@ function createSiphonState() {
         { dx: 4, y: 18, r: 1.8, speed: 15, phase: 1.6 },
         { dx: 11, y: 8, r: 1.2, speed: 10, phase: 2.8 },
       ],
+    };
+  });
+}
+
+/**
+ * Instantiates color-coded barrier entities across inner branch routes.
+ */
+function createColorCodedBarriers() {
+  return BARRIER_LAYOUTS.map((cfg, idx) => {
+    const segEntry = TRACK_NETWORK.segmentMap[cfg.segmentId];
+    const dist = segEntry.lut.totalLength * cfg.t;
+    const sample = sampleSegmentLut(segEntry.lut, dist);
+    const segHalfWidth = (segEntry.config.width || 24) * 0.5;
+    const dirX = Math.cos(sample.angle);
+    const dirY = Math.sin(sample.angle);
+    const initialMode = BARRIER_CYCLE_ORDER[cfg.initialColorIndex % BARRIER_CYCLE_ORDER.length];
+    const modeSpec = BARRIER_COLOR_CONFIG[initialMode];
+
+    return {
+      id: cfg.id,
+      label: cfg.label,
+      linkedVesselId: cfg.linkedVesselId,
+      segmentId: cfg.segmentId,
+      x: sample.x,
+      y: sample.y,
+      angle: sample.angle,
+      dirX,
+      dirY,
+      perpX: -dirY,
+      perpY: dirX,
+      halfSpan: segHalfWidth + 3,
+      thickness: 8,
+      initialColorIndex: cfg.initialColorIndex,
+      colorIndex: cfg.initialColorIndex % BARRIER_CYCLE_ORDER.length,
+      colorMode: initialMode,
+      cycleTimer: modeSpec.duration,
+      cycleDuration: modeSpec.duration,
+      activationDelay: cfg.activationDelay,
+      activationTimer: cfg.activationDelay,
+      isActivated: false,
+      activationProgress: 0,
+      activationPulse: 0,
+      shiftFlash: 0,
+      hitFlash: 0,
+      cooldown: 0,
+      isHovered: false,
+      hoverGlow: 0,
+      isProximityTarget: false,
+      playerInside: false,
+      passAwarded: false,
+      passCount: 0,
+      phase: idx * 0.9,
     };
   });
 }
@@ -1107,7 +1305,7 @@ function createGroveParticles(count) {
 const initialVessels = createClepsydraVessels();
 
 const gameState = {
-  phase: "clepsydra-gates",
+  phase: "color-coded-barriers",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -1169,10 +1367,12 @@ const gameState = {
     },
     clepsydraVessels: initialVessels,
     gates: createClepsydraGates(),
+    barriers: createColorCodedBarriers(),
     obstacles: createObstacles(initialVessels),
     matchedVesselsCount: 0,
     alignedVesselsCount: 0,
     openGatesCount: 0,
+    activeBarriersCount: 0,
     circuitResetTimer: 0,
     spores: [],
   },
@@ -3641,6 +3841,192 @@ const CanvasRenderer = {
     }
   },
 
+  /**
+   * Renders color-coded Red, Amber, and Cyan barriers across branch pathways
+   * with layered glowing plasma cores, emitter pylons, activation rings, and timers.
+   */
+  renderBarriers(state) {
+    const ctx = this.ctx;
+    const elapsed = state.loop.totalElapsed;
+    const beatPulse = state.dripTiming.beatPulse || 0;
+
+    for (const barrier of state.entities.barriers) {
+      const {
+        x,
+        y,
+        angle,
+        halfSpan,
+        colorMode,
+        cycleTimer,
+        cycleDuration,
+        isActivated,
+        activationTimer,
+        activationProgress,
+        activationPulse,
+        shiftFlash,
+        hitFlash,
+        isHovered,
+        hoverGlow,
+        isProximityTarget,
+        phase,
+      } = barrier;
+
+      const spec = BARRIER_COLOR_CONFIG[colorMode] || BARRIER_COLOR_CONFIG.red;
+      const pulseWave = 0.72 + 0.28 * Math.sin(elapsed * 4.5 + phase);
+      const glowStrength = (0.55 + activationProgress * 0.45) * (pulseWave + beatPulse * 0.2);
+
+      // 1. Soft atmospheric radial glow beneath barrier span
+      ctx.save();
+      const auraR = halfSpan * (1.85 + hoverGlow * 0.25 + activationPulse * 0.35 + hitFlash * 0.3);
+      const aura = ctx.createRadialGradient(x, y, 2, x, y, auraR);
+      aura.addColorStop(0, spec.glowRgba);
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.globalAlpha = glowStrength;
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(x, y, auraR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 2. Rotated barrier beam spanning the branch corridor
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      // Expanding activation burst ring
+      if (activationPulse > 0.03 || shiftFlash > 0.03) {
+        const ringAlpha = Math.max(activationPulse, shiftFlash * 0.75);
+        ctx.save();
+        ctx.globalAlpha = ringAlpha;
+        ctx.strokeStyle = spec.stroke;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12 + (1 - ringAlpha) * 14, halfSpan * 1.15, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Outer energy sheath
+      ctx.save();
+      ctx.globalAlpha = isActivated ? 0.55 + hitFlash * 0.35 : 0.38;
+      ctx.fillStyle = spec.tintRgba;
+      ctx.fillRect(-5, -halfSpan, 10, halfSpan * 2);
+      ctx.restore();
+
+      // Multi-layer glowing plasma laser beam
+      const beamSpan = isActivated ? halfSpan : halfSpan * activationProgress;
+      ctx.save();
+      ctx.lineCap = "round";
+
+      // Wide outer glow halo
+      ctx.globalAlpha = isActivated ? 0.42 + hoverGlow * 0.2 + hitFlash * 0.35 : 0.22;
+      ctx.strokeStyle = spec.stroke;
+      ctx.lineWidth = 9 + hoverGlow * 2.5 + hitFlash * 3;
+      ctx.beginPath();
+      ctx.moveTo(0, -beamSpan);
+      ctx.lineTo(0, beamSpan);
+      ctx.stroke();
+
+      // Crisp primary colored beam
+      ctx.globalAlpha = isActivated ? 0.95 : 0.65;
+      ctx.strokeStyle = spec.stroke;
+      ctx.lineWidth = colorMode === "cyan" ? 3.2 : 4.2;
+      if (colorMode === "cyan") {
+        ctx.setLineDash([7, 5]);
+        ctx.lineDashOffset = -elapsed * 28;
+      } else if (!isActivated) {
+        ctx.setLineDash([4, 4]);
+      }
+      ctx.beginPath();
+      ctx.moveTo(0, -beamSpan);
+      ctx.lineTo(0, beamSpan);
+      ctx.stroke();
+
+      // Inner white-hot luminescent filament
+      ctx.setLineDash([]);
+      ctx.globalAlpha = isActivated ? 0.88 : 0.45;
+      ctx.strokeStyle = spec.core;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -beamSpan * 0.92);
+      ctx.lineTo(0, beamSpan * 0.92);
+      ctx.stroke();
+      ctx.restore();
+
+      // Center diamond energy node (solid when blocking, hollow ring when passable cyan)
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.lineTo(6, 0);
+      ctx.lineTo(0, 6);
+      ctx.lineTo(-6, 0);
+      ctx.closePath();
+      if (colorMode === "cyan") {
+        ctx.fillStyle = "rgba(8, 47, 73, 0.72)";
+        ctx.fill();
+      } else {
+        ctx.fillStyle = spec.stroke;
+        ctx.fill();
+      }
+      ctx.strokeStyle = spec.core;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.restore();
+
+      // Flanking mycelial barrier emitter pylons
+      for (const side of [-1, 1]) {
+        const py = side * halfSpan;
+        ctx.beginPath();
+        ctx.arc(0, py, 5.2, 0, Math.PI * 2);
+        ctx.fillStyle = PALETTE.barkDark;
+        ctx.fill();
+        ctx.strokeStyle = spec.stroke;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, py, 2.2 + beatPulse * 0.8, 0, Math.PI * 2);
+        ctx.fillStyle = spec.core;
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      // 3. Compact status & timer badge in PLAY mode
+      if (state.currentState === GAME_STATES.PLAY) {
+        const badgeY = y - 24;
+        const label = !isActivated
+          ? `ARM ${activationTimer.toFixed(1)}s`
+          : colorMode === "cyan"
+            ? `CYAN PASS ${cycleTimer.toFixed(1)}s`
+            : `${spec.label} • ${cycleTimer.toFixed(1)}s`;
+        const bw = colorMode === "cyan" ? 84 : 74;
+
+        ctx.save();
+        ctx.globalAlpha = isHovered || isProximityTarget || hitFlash > 0.1 || !isActivated ? 0.98 : 0.82;
+        this.traceRoundedRect(ctx, x - bw * 0.5, badgeY - 6.5, bw, 13, 4);
+        ctx.fillStyle = spec.badgeBg;
+        ctx.fill();
+        ctx.strokeStyle = spec.stroke;
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "700 8.5px 'Cascadia Mono', 'Consolas', monospace";
+        ctx.fillStyle = spec.badgeText;
+        ctx.fillText(label, x, badgeY + 0.5);
+
+        if (isActivated && cycleDuration > 0) {
+          const ratio = Math.max(0, Math.min(1, cycleTimer / cycleDuration));
+          ctx.fillStyle = spec.stroke;
+          ctx.fillRect(x - bw * 0.5 + 3, badgeY + 4.5, (bw - 6) * ratio, 1.5);
+        }
+        ctx.restore();
+      }
+    }
+  },
+
   render(state) {
     if (!this.ctx) return;
     this.clear();
@@ -3649,6 +4035,7 @@ const CanvasRenderer = {
     this.renderClepsydraVessels(state);
     this.renderDripTimingDial(state);
     this.renderGates(state);
+    this.renderBarriers(state);
     this.renderObstacles(state);
     this.renderPlayer(state);
     this.renderCollisionFeedbackLayer(state);
@@ -3803,6 +4190,124 @@ const GameEngine = {
     gameState.matchFeedback.message = "";
     gameState.matchFeedback.timer = 0;
     this.resetGates();
+    this.resetBarriers();
+  },
+
+  resetBarriers() {
+    let activeCount = 0;
+    for (const barrier of gameState.entities.barriers) {
+      const idx = barrier.initialColorIndex % BARRIER_CYCLE_ORDER.length;
+      const mode = BARRIER_CYCLE_ORDER[idx];
+      const spec = BARRIER_COLOR_CONFIG[mode];
+      barrier.colorIndex = idx;
+      barrier.colorMode = mode;
+      barrier.cycleTimer = spec.duration;
+      barrier.cycleDuration = spec.duration;
+      barrier.activationTimer = barrier.activationDelay;
+      barrier.isActivated = barrier.activationDelay <= 0;
+      barrier.activationProgress = barrier.isActivated ? 1 : 0.45;
+      barrier.activationPulse = 0;
+      barrier.shiftFlash = 0;
+      barrier.hitFlash = 0;
+      barrier.cooldown = 0;
+      barrier.isProximityTarget = false;
+      barrier.playerInside = false;
+      barrier.passAwarded = false;
+      barrier.passCount = 0;
+      if (barrier.isActivated) activeCount += 1;
+    }
+    gameState.entities.activeBarriersCount = activeCount;
+  },
+
+  findBarrierForVessel(vesselId) {
+    return (
+      gameState.entities.barriers.find((b) => b.linkedVesselId === vesselId) || null
+    );
+  },
+
+  setBarrierColorMode(barrier, mode, customDuration = null, silent = false) {
+    const spec = BARRIER_COLOR_CONFIG[mode];
+    if (!barrier || !spec) return;
+    const prevMode = barrier.colorMode;
+    barrier.colorMode = mode;
+    barrier.colorIndex = Math.max(0, BARRIER_CYCLE_ORDER.indexOf(mode));
+    const level = this.getCurrentLevel();
+    const sectorScale = Math.max(0.72, 1 - (level.id - 1) * 0.08);
+    const dur = customDuration !== null ? customDuration : spec.duration * sectorScale;
+    barrier.cycleDuration = Number(dur.toFixed(2));
+    barrier.cycleTimer = barrier.cycleDuration;
+    barrier.shiftFlash = 1;
+    if (mode !== "cyan") {
+      barrier.passAwarded = false;
+    }
+    if (!silent && prevMode !== mode && gameState.currentState === GAME_STATES.PLAY) {
+      this.spawnClickBurst(barrier.x, barrier.y - 10, `${spec.label} PHASE`, spec.stroke);
+    }
+  },
+
+  cycleBarrierColor(barrier, silent = false) {
+    if (!barrier) return null;
+    const nextIdx = (barrier.colorIndex + 1) % BARRIER_CYCLE_ORDER.length;
+    const nextMode = BARRIER_CYCLE_ORDER[nextIdx];
+    this.setBarrierColorMode(barrier, nextMode, null, silent);
+    return nextMode;
+  },
+
+  /**
+   * Shifts a barrier immediately into its safe passable cyan phase (used when vessel aligns).
+   */
+  harmonizeBarrierToCyan(barrier, duration = 6.0) {
+    if (!barrier) return;
+    barrier.isActivated = true;
+    barrier.activationTimer = 0;
+    barrier.activationProgress = 1;
+    barrier.activationPulse = 1;
+    this.setBarrierColorMode(barrier, "cyan", duration, true);
+    if (gameState.currentState === GAME_STATES.PLAY) {
+      this.spawnClickBurst(barrier.x, barrier.y - 12, "BARRIER CYAN!", PALETTE.barrierCyan);
+    }
+  },
+
+  /**
+   * Interactive click or Space/E modulation on a color-coded barrier.
+   */
+  interactWithBarrier(barrier, clickPoint = null) {
+    if (!barrier || gameState.currentState !== GAME_STATES.PLAY) return false;
+    const fx = clickPoint ? clickPoint.x : barrier.x;
+    const fy = clickPoint ? clickPoint.y : barrier.y - 10;
+
+    if (!barrier.isActivated) {
+      this.spawnClickBurst(fx, fy, `ARMING ${barrier.activationTimer.toFixed(1)}s`, PALETTE.collisionAmber);
+      return false;
+    }
+
+    const vessel = gameState.entities.clepsydraVessels.find((v) => v.id === barrier.linkedVesselId);
+    const linkedReady = Boolean(vessel && (vessel.isAligned || this.compareVesselWaterLevel(vessel).matched));
+    const onDripBeat = this.isInDripBeatWindow();
+
+    if (barrier.colorMode !== "cyan" && (onDripBeat || linkedReady)) {
+      this.cycleBarrierColor(barrier, true);
+      this.addScore(25);
+      const spec = BARRIER_COLOR_CONFIG[barrier.colorMode];
+      this.spawnClickBurst(fx, fy, `SHIFT ${spec.label} +25`, spec.stroke);
+      this.setMatchFeedback("success", `✓ ${barrier.label} SHIFTED TO ${spec.label} (+25)`, 2.0);
+      return true;
+    }
+
+    const spec = BARRIER_COLOR_CONFIG[barrier.colorMode];
+    const msg =
+      barrier.colorMode === "cyan"
+        ? "CYAN PASS OPEN"
+        : `${spec.label} • ${barrier.cycleTimer.toFixed(1)}s`;
+    this.spawnClickBurst(fx, fy, msg, spec.stroke);
+    if (barrier.colorMode !== "cyan") {
+      this.setMatchFeedback(
+        "failure",
+        `✗ ${barrier.label} IS ${spec.label} — WAIT ${barrier.cycleTimer.toFixed(1)}s OR SHIFT ON BEAT`,
+        2.2
+      );
+    }
+    return false;
   },
 
   resetGates() {
@@ -4495,6 +5000,11 @@ const GameEngine = {
         this.openGate(linkedGate, "aligned", linkedGate.alignOpenDuration);
       }
 
+      const linkedBarrier = this.findBarrierForVessel(vessel.id);
+      if (linkedBarrier) {
+        this.harmonizeBarrierToCyan(linkedBarrier, 6.0);
+      }
+
       let alignedCount = 0;
       for (const v of gameState.entities.clepsydraVessels) {
         if (v.isAligned) alignedCount += 1;
@@ -4506,6 +5016,9 @@ const GameEngine = {
         gameState.entities.circuitResetTimer = 3.0;
         for (const g of gameState.entities.gates) {
           this.openGate(g, "circuit", 6.0);
+        }
+        for (const b of gameState.entities.barriers) {
+          this.harmonizeBarrierToCyan(b, 6.0);
         }
         this.spawnClickBurst(495, 266, "CIRCUIT COMPLETE +300", "#a7f3d0");
         this.setMatchFeedback(
@@ -4573,6 +5086,16 @@ const GameEngine = {
       }
     }
 
+    let bestBarrier = null;
+    let bestBarrierDist = Infinity;
+    for (const barrier of gameState.entities.barriers) {
+      const dist = Math.hypot(player.x - barrier.x, player.y - barrier.y);
+      if (dist <= 62 && dist < bestBarrierDist) {
+        bestBarrier = barrier;
+        bestBarrierDist = dist;
+      }
+    }
+
     let bestVessel = null;
     let bestVesselDist = Infinity;
     for (const vessel of gameState.entities.clepsydraVessels) {
@@ -4588,8 +5111,11 @@ const GameEngine = {
       }
     }
 
-    if (bestGate && (!bestVessel || bestGateDist <= bestVesselDist)) {
+    if (bestGate && (!bestVessel || bestGateDist <= bestVesselDist) && (!bestBarrier || bestGateDist <= bestBarrierDist)) {
       return this.interactWithGate(bestGate, { x: bestGate.x, y: bestGate.y - 10 });
+    }
+    if (bestBarrier && (!bestVessel || bestBarrierDist <= bestVesselDist)) {
+      return this.interactWithBarrier(bestBarrier, { x: bestBarrier.x, y: bestBarrier.y - 10 });
     }
     return this.attemptNearestVesselAlignment();
   },
@@ -4950,6 +5476,79 @@ const GameEngine = {
     gameState.entities.openGatesCount = openCount;
   },
 
+  /**
+   * Advances timed barrier activation, automatic red -> amber -> cyan cycling,
+   * cyan traversal bonuses, and visual glow pulses.
+   */
+  updateBarriers(deltaTime) {
+    const player = gameState.entities.player;
+    const isPlaying = gameState.currentState === GAME_STATES.PLAY;
+    const cycleRateScale = 0.8 + (gameState.dripTiming.rateScale || 1) * 0.2;
+    let activeCount = 0;
+
+    for (const barrier of gameState.entities.barriers) {
+      const hoverTarget = barrier.isHovered ? 1 : 0;
+      barrier.hoverGlow += (hoverTarget - barrier.hoverGlow) * (1 - Math.exp(-12 * deltaTime));
+      barrier.hitFlash = Math.max(0, barrier.hitFlash - deltaTime * 2.2);
+      barrier.shiftFlash = Math.max(0, barrier.shiftFlash - deltaTime * 1.8);
+      barrier.activationPulse = Math.max(0, barrier.activationPulse - deltaTime * 1.4);
+      barrier.cooldown = Math.max(0, barrier.cooldown - deltaTime);
+
+      const distToPlayer = player ? Math.hypot(player.x - barrier.x, player.y - barrier.y) : Infinity;
+      barrier.isProximityTarget = isPlaying && distToPlayer <= 62;
+
+      if (!barrier.isActivated) {
+        if (isPlaying) {
+          barrier.activationTimer = Math.max(0, barrier.activationTimer - deltaTime);
+          const delay = Math.max(0.01, barrier.activationDelay);
+          barrier.activationProgress = Math.max(
+            0.35,
+            Math.min(1, 0.35 + (1 - barrier.activationTimer / delay) * 0.65)
+          );
+          if (barrier.activationTimer <= 0) {
+            barrier.isActivated = true;
+            barrier.activationProgress = 1;
+            barrier.activationPulse = 1;
+            const spec = BARRIER_COLOR_CONFIG[barrier.colorMode];
+            this.spawnClickBurst(barrier.x, barrier.y - 12, `${spec.label} ACTIVE`, spec.stroke);
+          }
+        }
+      } else {
+        activeCount += 1;
+        barrier.activationProgress += (1 - barrier.activationProgress) * (1 - Math.exp(-8 * deltaTime));
+
+        barrier.cycleTimer -= deltaTime * cycleRateScale;
+        if (barrier.cycleTimer <= 0) {
+          this.cycleBarrierColor(barrier, false);
+        }
+
+        // Reward traversing safely across an active cyan barrier
+        if (isPlaying && player && barrier.colorMode === "cyan") {
+          const dx = player.x - barrier.x;
+          const dy = player.y - barrier.y;
+          const forwardDist = Math.abs(dx * barrier.dirX + dy * barrier.dirY);
+          const perpDist = Math.abs(dx * barrier.perpX + dy * barrier.perpY);
+          if (forwardDist <= 10 && perpDist <= barrier.halfSpan) {
+            if (!barrier.playerInside && !barrier.passAwarded) {
+              barrier.passAwarded = true;
+              barrier.passCount += 1;
+              player.boostTimer = Math.max(player.boostTimer || 0, 1.0);
+              this.addScore(BARRIER_COLOR_CONFIG.cyan.scoreDelta);
+              this.spawnClickBurst(barrier.x, barrier.y - 14, "CYAN PASS +50", PALETTE.barrierCyan);
+            }
+            barrier.playerInside = true;
+          } else if (forwardDist > 14) {
+            barrier.playerInside = false;
+          }
+        } else {
+          barrier.playerInside = false;
+        }
+      }
+    }
+
+    gameState.entities.activeBarriersCount = activeCount;
+  },
+
   updateObstaclesAndSparks(deltaTime) {
     for (const obs of gameState.entities.obstacles) {
       obs.hitFlash = Math.max(0, obs.hitFlash - deltaTime * 2.4);
@@ -5094,6 +5693,66 @@ const GameEngine = {
               const linkedVessel = this.getGateLinkedVessel(gate);
               const hint = linkedVessel ? `ALIGN ${linkedVessel.label}` : "GATE LOCKED";
               this.spawnClickBurst(gate.x, gate.y - 16, hint, PALETTE.collisionCoral);
+            }
+          }
+        }
+
+        // 2c. Player vs. Active Red/Amber Color-Coded Barriers
+        for (const barrier of gameState.entities.barriers) {
+          const spec = BARRIER_COLOR_CONFIG[barrier.colorMode];
+          if (!barrier.isActivated || !spec || !spec.isBlocking) continue;
+
+          const dx = player.x - barrier.x;
+          const dy = player.y - barrier.y;
+          const perpProj = Math.max(
+            -barrier.halfSpan,
+            Math.min(barrier.halfSpan, dx * barrier.perpX + dy * barrier.perpY)
+          );
+          const closestX = barrier.x + barrier.perpX * perpProj;
+          const closestY = barrier.y + barrier.perpY * perpProj;
+          const res = this.resolveCircleCollision(
+            player,
+            closestX,
+            closestY,
+            barrier.thickness * 0.55,
+            spec.restitution
+          );
+          if (res.collided) {
+            player.collisionFlash = 1;
+            barrier.hitFlash = 1;
+            if (barrier.cooldown <= 0) {
+              barrier.cooldown = 0.45;
+              player.collisionCount += 1;
+              this.spawnCollisionSparks(
+                res.contactX,
+                res.contactY,
+                res.nx,
+                res.ny,
+                8,
+                spec.stroke
+              );
+              if (spec.scoreDelta < 0) {
+                player.boostTimer = 0;
+                this.addScore(spec.scoreDelta);
+                this.spawnClickBurst(
+                  barrier.x,
+                  barrier.y - 14,
+                  `${spec.label} BARRIER ${spec.scoreDelta}`,
+                  spec.stroke
+                );
+                this.setMatchFeedback(
+                  "failure",
+                  `✗ ${barrier.label} (${spec.label}) BLOCKED (${spec.scoreDelta}) — WAIT FOR CYAN`,
+                  2.2
+                );
+              } else {
+                this.spawnClickBurst(
+                  barrier.x,
+                  barrier.y - 14,
+                  `AMBER CAUTION • ${barrier.cycleTimer.toFixed(1)}s`,
+                  spec.stroke
+                );
+              }
             }
           }
         }
@@ -5328,6 +5987,7 @@ const GameEngine = {
     this.updateSiphons(deltaTime);
     this.updateClepsydraVessels(deltaTime);
     this.updateGates(deltaTime);
+    this.updateBarriers(deltaTime);
     this.updateObstaclesAndSparks(deltaTime);
     this.updatePlayer(deltaTime);
     this.updateClickFeedback(deltaTime);
@@ -5574,6 +6234,20 @@ function findGateAtPoint(point) {
   return null;
 }
 
+function findBarrierAtPoint(point) {
+  if (!point) return null;
+  for (const barrier of gameState.entities.barriers) {
+    const dx = point.x - barrier.x;
+    const dy = point.y - barrier.y;
+    const forwardDist = Math.abs(dx * barrier.dirX + dy * barrier.dirY);
+    const perpDist = Math.abs(dx * barrier.perpX + dy * barrier.perpY);
+    if (forwardDist <= 20 && perpDist <= barrier.halfSpan + 10) {
+      return barrier;
+    }
+  }
+  return null;
+}
+
 function handleCanvasPointerMove(event) {
   if (gameState.currentState !== GAME_STATES.PLAY) {
     handleCanvasPointerLeave();
@@ -5598,10 +6272,14 @@ function handleCanvasPointerMove(event) {
 
   const hoveredVessel = hoveredDripControl ? null : findVesselAtPoint(point);
   const hoveredGate = !hoveredDripControl && !hoveredVessel ? findGateAtPoint(point) : null;
+  const hoveredBarrier =
+    !hoveredDripControl && !hoveredVessel && !hoveredGate ? findBarrierAtPoint(point) : null;
   const hoveredSiphon =
-    !hoveredDripControl && !hoveredVessel && !hoveredGate ? findSiphonAtPoint(point) : null;
+    !hoveredDripControl && !hoveredVessel && !hoveredGate && !hoveredBarrier
+      ? findSiphonAtPoint(point)
+      : null;
   const hoveredNode =
-    !hoveredDripControl && !hoveredVessel && !hoveredGate && !hoveredSiphon
+    !hoveredDripControl && !hoveredVessel && !hoveredGate && !hoveredBarrier && !hoveredSiphon
       ? findNodeAtPoint(point)
       : null;
 
@@ -5610,6 +6288,9 @@ function handleCanvasPointerMove(event) {
   }
   for (const gate of gameState.entities.gates) {
     gate.isHovered = gate === hoveredGate;
+  }
+  for (const barrier of gameState.entities.barriers) {
+    barrier.isHovered = barrier === hoveredBarrier;
   }
   for (const siphon of gameState.environment.siphons) {
     siphon.isHovered = siphon === hoveredSiphon;
@@ -5621,11 +6302,13 @@ function handleCanvasPointerMove(event) {
       ? "vessel"
       : hoveredGate
         ? "gate"
-        : hoveredSiphon
-          ? "siphon"
-          : hoveredNode
-            ? "node"
-            : null;
+        : hoveredBarrier
+          ? "barrier"
+          : hoveredSiphon
+            ? "siphon"
+            : hoveredNode
+              ? "node"
+              : null;
 
   if (CanvasRenderer.canvas) {
     CanvasRenderer.canvas.style.cursor = ptr.hoverType ? "pointer" : "default";
@@ -5669,6 +6352,12 @@ function handleCanvasPointerDown(event) {
     return;
   }
 
+  const clickedBarrier = findBarrierAtPoint(point);
+  if (clickedBarrier) {
+    GameEngine.interactWithBarrier(clickedBarrier, point);
+    return;
+  }
+
   const clickedSiphon = findSiphonAtPoint(point);
   if (clickedSiphon) {
     GameEngine.triggerSiphonClick(clickedSiphon, point);
@@ -5691,6 +6380,9 @@ function handleCanvasPointerLeave() {
   }
   for (const gate of gameState.entities.gates) {
     gate.isHovered = false;
+  }
+  for (const barrier of gameState.entities.barriers) {
+    barrier.isHovered = false;
   }
   for (const siphon of gameState.environment.siphons) {
     siphon.isHovered = false;
