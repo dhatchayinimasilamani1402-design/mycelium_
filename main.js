@@ -1,11 +1,11 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 24: Level 1 Completion & Progression
- * Implements verified Level 1 completion detection, celebratory victory canvas
- * animation (radiant shockwaves & spore bursts), highlighted Final Score summary,
- * strict Level 2 unlock progression (unlocks exclusively after Level 1 victory),
- * locked sector protection in Level Select, and Continue to Level 2 navigation.
+ * Hyphae Network Clepsydra — Phase 25: Level 2 — Crystal Siphon Raceway
+ * Implements Sector 02 (Crystal Siphon Raceway): glowing underground crystal
+ * cavern environment, new twin-crest crystal racing pathways, 3 interactive water
+ * siphons, timed gate challenges, moving crystal sentinel obstacles, and balanced
+ * adept-tier difficulty progression from Level 1.
  */
 
 const GAME_CONFIG = {
@@ -88,6 +88,7 @@ const LEVELS = [
     id: 1,
     code: "SECTOR 01",
     name: "Spore Hollow",
+    theme: "fungal-grove",
     isTutorial: true,
     difficulty: "Tutorial",
     clepsydraFlow: "Gentle Flow",
@@ -98,23 +99,33 @@ const LEVELS = [
     matchTolerance: 0.08,
     obstacleRadius: 6,
     obstacleBounce: 0.28,
+    timedGateChallenges: false,
+    barrierCycleScale: 1.0,
   },
   {
     id: 2,
     code: "SECTOR 02",
-    name: "Cyan Veil Cavern",
+    name: "Crystal Siphon Raceway",
+    theme: "crystal-cavern",
+    isTutorial: false,
     difficulty: "Adept",
     clepsydraFlow: "Steady Tide",
-    baseDuration: 75,
-    ambientTint: "rgba(34, 211, 238, 0.06)",
+    baseDuration: 72,
+    ambientTint: "rgba(56, 189, 248, 0.09)",
     siphonSpeed: 0.28,
-    vesselFillRate: 0.13,
-    matchTolerance: 0.05,
+    vesselFillRate: 0.125,
+    matchTolerance: 0.055,
+    obstacleRadius: 7,
+    obstacleBounce: 0.48,
+    timedGateChallenges: true,
+    barrierCycleScale: 1.15,
   },
   {
     id: 3,
     code: "SECTOR 03",
     name: "Abyssal Clepsydra",
+    theme: "crystal-cavern",
+    isTutorial: false,
     difficulty: "Master",
     clepsydraFlow: "Rapid Surge",
     baseDuration: 90,
@@ -122,6 +133,10 @@ const LEVELS = [
     siphonSpeed: 0.36,
     vesselFillRate: 0.16,
     matchTolerance: 0.04,
+    obstacleRadius: 8,
+    obstacleBounce: 0.52,
+    timedGateChallenges: true,
+    barrierCycleScale: 1.28,
   },
 ];
 
@@ -492,6 +507,273 @@ const GLOW_ANCHORS = [
   { x: 495, y: 266, radius: 96, color: "rgba(34, 211, 238, 0.11)", phase: 0.9 },
 ];
 
+/**
+ * Sector 02 (Crystal Siphon Raceway): new twin-crest crystal circuit, 3 interactive
+ * crystal siphons, timed gate challenges, moving crystal sentinels, and prism cavern props.
+ */
+const LEVEL2_DEAD_END_NODES = [
+  { id: "DA", x: 248, y: 86, radius: 15, color: PALETTE.collisionAmber, phase: 0.8, isDeadEnd: true },
+  { id: "DB", x: 748, y: 86, radius: 15, color: PALETTE.collisionAmber, phase: 2.1, isDeadEnd: true },
+];
+
+const LEVEL2_NODES = [
+  { id: "D", x: 138, y: 346, radius: 19, color: PALETTE.glowCyan, phase: 0.3 },
+  { id: "A", x: 176, y: 152, radius: 19, color: PALETTE.waterSky, phase: 1.0 },
+  { id: "M", x: 498, y: 112, radius: 20, color: PALETTE.cyanBright, phase: 1.6 },
+  { id: "B", x: 820, y: 152, radius: 19, color: PALETTE.waterSky, phase: 2.2 },
+  { id: "C", x: 858, y: 346, radius: 19, color: PALETTE.glowCyan, phase: 2.9 },
+  { id: "G", x: 498, y: 410, radius: 0, color: PALETTE.cyanBright, phase: 0 },
+  { id: "E", x: 498, y: 256, radius: 22, color: PALETTE.cyanBright, phase: 0.6 },
+  ...LEVEL2_DEAD_END_NODES,
+];
+
+const LEVEL2_MAIN_SEGMENTS = [
+  { id: "R1", from: "D", to: "A", startX: 138, startY: 346, cp1X: 84, cp1Y: 274, cp2X: 102, cp2Y: 196, endX: 176, endY: 152, tone: "cyan", width: 32 },
+  { id: "R2", from: "A", to: "M", startX: 176, startY: 152, cp1X: 276, cp1Y: 94, cp2X: 388, cp2Y: 88, endX: 498, endY: 112, tone: "crystal", width: 32 },
+  { id: "R3", from: "M", to: "B", startX: 498, startY: 112, cp1X: 608, cp1Y: 88, cp2X: 720, cp2Y: 94, endX: 820, endY: 152, tone: "cyan", width: 32 },
+  { id: "R4", from: "B", to: "C", startX: 820, startY: 152, cp1X: 894, cp1Y: 196, cp2X: 912, cp2Y: 274, endX: 858, endY: 346, tone: "crystal", width: 32 },
+  { id: "R5", from: "C", to: "G", startX: 858, startY: 346, cp1X: 776, cp1Y: 418, cp2X: 632, cp2Y: 424, endX: 498, endY: 410, tone: "cyan", width: 32 },
+  { id: "R6", from: "G", to: "D", startX: 498, startY: 410, cp1X: 364, cp1Y: 424, cp2X: 220, cp2Y: 418, endX: 138, endY: 346, tone: "crystal", width: 32 },
+];
+
+const LEVEL2_BRANCH_SEGMENTS = [
+  { id: "X1", from: "A", to: "E", startX: 176, startY: 152, cp1X: 294, cp1Y: 222, cp2X: 396, cp2Y: 248, endX: 498, endY: 256, tone: "crystal", width: 24 },
+  { id: "X2", from: "E", to: "B", startX: 498, startY: 256, cp1X: 600, cp1Y: 248, cp2X: 702, cp2Y: 222, endX: 820, endY: 152, tone: "cyan", width: 24 },
+  { id: "X3", from: "D", to: "E", startX: 138, startY: 346, cp1X: 264, cp1Y: 320, cp2X: 380, cp2Y: 286, endX: 498, endY: 256, tone: "cyan", width: 24 },
+  { id: "X4", from: "E", to: "C", startX: 498, startY: 256, cp1X: 616, cp1Y: 286, cp2X: 732, cp2Y: 320, endX: 858, endY: 346, tone: "crystal", width: 24 },
+  { id: "X5", from: "M", to: "E", startX: 498, startY: 112, cp1X: 484, cp1Y: 162, cp2X: 512, cp2Y: 208, endX: 498, endY: 256, tone: "cyan", width: 22 },
+];
+
+const LEVEL2_DEAD_END_SEGMENTS = [
+  { id: "CDE1", from: "A", to: "DA", startX: 176, startY: 152, cp1X: 194, cp1Y: 112, cp2X: 218, cp2Y: 92, endX: 248, endY: 86, tone: "amber", width: 26, isDeadEnd: true },
+  { id: "CDE2", from: "B", to: "DB", startX: 820, startY: 152, cp1X: 802, cp1Y: 112, cp2X: 778, cp2Y: 92, endX: 748, endY: 86, tone: "amber", width: 26, isDeadEnd: true },
+];
+
+const LEVEL2_SIPHON_SYSTEMS = [
+  {
+    id: "west-crystal-siphon",
+    label: "WEST CRYSTAL SIPHON",
+    linkedVessels: ["west-vessel", "north-vessel"],
+    funnel: { x: 102, y: 82, width: 34, height: 22 },
+    nozzle: { x: 54, y: 392 },
+    basin: { x: 54, y: 426, width: 46, height: 32 },
+    ceilingDropX: 102,
+    ceilingStartY: 50,
+    segments: [
+      { startX: 102, startY: 104, cp1X: 88, cp1Y: 136, cp2X: 38, cp2Y: 148, endX: 42, endY: 252 },
+      { startX: 42, startY: 252, cp1X: 46, cp1Y: 332, cp2X: 54, cp2Y: 356, endX: 54, endY: 392 },
+    ],
+    joint: { x: 42, y: 252 },
+  },
+  {
+    id: "apex-crystal-siphon",
+    label: "APEX CRYSTAL SIPHON",
+    linkedVessels: ["north-vessel", "east-vessel"],
+    funnel: { x: 640, y: 122, width: 28, height: 16 },
+    nozzle: { x: 642, y: 162 },
+    basin: { x: 642, y: 176, width: 38, height: 24 },
+    ceilingDropX: 640,
+    ceilingStartY: 54,
+    segments: [
+      { startX: 640, startY: 138, cp1X: 660, cp1Y: 140, cp2X: 676, cp2Y: 144, endX: 674, endY: 150 },
+      { startX: 674, startY: 150, cp1X: 672, cp1Y: 156, cp2X: 652, cp2Y: 158, endX: 642, endY: 162 },
+    ],
+    joint: { x: 674, y: 150 },
+  },
+  {
+    id: "east-crystal-siphon",
+    label: "EAST CRYSTAL SIPHON",
+    linkedVessels: ["east-vessel", "gate-vessel"],
+    funnel: { x: 898, y: 82, width: 34, height: 22 },
+    nozzle: { x: 946, y: 392 },
+    basin: { x: 946, y: 426, width: 46, height: 32 },
+    ceilingDropX: 898,
+    ceilingStartY: 50,
+    segments: [
+      { startX: 898, startY: 104, cp1X: 912, cp1Y: 136, cp2X: 962, cp2Y: 148, endX: 958, endY: 252 },
+      { startX: 958, startY: 252, cp1X: 954, cp1Y: 332, cp2X: 946, cp2Y: 356, endX: 946, endY: 392 },
+    ],
+    joint: { x: 958, y: 252 },
+  },
+];
+
+const LEVEL2_VESSEL_LAYOUTS = [
+  {
+    id: "west-vessel",
+    label: "WEST",
+    x: 222,
+    y: 250,
+    width: 36,
+    height: 64,
+    initialFill: 0.24,
+    targetLevel: 0.68,
+    rateFactor: 1.04,
+    phase: 0.4,
+  },
+  {
+    id: "north-vessel",
+    label: "APEX",
+    x: 358,
+    y: 164,
+    width: 36,
+    height: 62,
+    initialFill: 0.48,
+    targetLevel: 0.74,
+    rateFactor: 1.1,
+    phase: 1.5,
+  },
+  {
+    id: "east-vessel",
+    label: "EAST",
+    x: 774,
+    y: 250,
+    width: 36,
+    height: 64,
+    initialFill: 0.78,
+    targetLevel: 0.54,
+    rateFactor: 1.14,
+    phase: 2.3,
+  },
+  {
+    id: "gate-vessel",
+    label: "GATE",
+    x: 498,
+    y: 344,
+    width: 36,
+    height: 64,
+    initialFill: 0.34,
+    targetLevel: 0.82,
+    rateFactor: 1.0,
+    phase: 0.9,
+  },
+];
+
+const LEVEL2_GATE_LAYOUTS = [
+  {
+    id: "west-gate",
+    label: "WEST CRYSTAL GATE",
+    linkedVesselId: "west-vessel",
+    segmentId: "R1",
+    t: 0.56,
+    alignOpenDuration: 7.2,
+    matchOpenDuration: 4.2,
+    timedBonusWindow: 4.4,
+  },
+  {
+    id: "north-gate",
+    label: "APEX ARCH GATE",
+    linkedVesselId: "north-vessel",
+    segmentId: "R2",
+    t: 0.64,
+    alignOpenDuration: 7.2,
+    matchOpenDuration: 4.2,
+    timedBonusWindow: 4.4,
+  },
+  {
+    id: "east-gate",
+    label: "PRISM EAST GATE",
+    linkedVesselId: "east-vessel",
+    segmentId: "R4",
+    t: 0.44,
+    alignOpenDuration: 7.2,
+    matchOpenDuration: 4.2,
+    timedBonusWindow: 4.4,
+  },
+  {
+    id: "south-gate",
+    label: "RACEWAY FINISH GATE",
+    linkedVesselId: "gate-vessel",
+    segmentId: "R5",
+    t: 0.48,
+    alignOpenDuration: 7.2,
+    matchOpenDuration: 4.2,
+    timedBonusWindow: 4.4,
+  },
+];
+
+const LEVEL2_BARRIER_LAYOUTS = [
+  {
+    id: "barrier-nw",
+    label: "PRISM NW",
+    linkedVesselId: "north-vessel",
+    segmentId: "X1",
+    t: 0.52,
+    initialColorIndex: 0,
+    activationDelay: 0.5,
+  },
+  {
+    id: "barrier-ne",
+    label: "PRISM NE",
+    linkedVesselId: "east-vessel",
+    segmentId: "X2",
+    t: 0.48,
+    initialColorIndex: 1,
+    activationDelay: 0.8,
+  },
+  {
+    id: "barrier-sw",
+    label: "PRISM SW",
+    linkedVesselId: "west-vessel",
+    segmentId: "X3",
+    t: 0.52,
+    initialColorIndex: 2,
+    activationDelay: 1.1,
+  },
+  {
+    id: "barrier-se",
+    label: "PRISM SE",
+    linkedVesselId: "gate-vessel",
+    segmentId: "X4",
+    t: 0.48,
+    initialColorIndex: 0,
+    activationDelay: 1.4,
+  },
+];
+
+const LEVEL2_OBSTACLE_SPECS = [
+  { id: "l2-obs-r1", segmentId: "R1", t: 0.28, lateralOffset: 12.5, radius: 7, kind: "crystal", isMoving: false },
+  { id: "l2-obs-r3", segmentId: "R3", t: 0.72, lateralOffset: -12.5, radius: 7.5, kind: "crystal", isMoving: false },
+  { id: "l2-obs-r6", segmentId: "R6", t: 0.32, lateralOffset: 12.5, radius: 7.5, kind: "sporepod", isMoving: false },
+  { id: "l2-move-r2", segmentId: "R2", t: 0.34, tMin: 0.18, tMax: 0.48, speedT: 0.24, lateralAmp: 8, lateralFreq: 2.2, radius: 8.5, kind: "crystal-drone", isMoving: true },
+  { id: "l2-move-r3", segmentId: "R3", t: 0.4, tMin: 0.22, tMax: 0.56, speedT: 0.26, lateralAmp: 8, lateralFreq: 2.4, radius: 8.5, kind: "crystal-drone", isMoving: true },
+  { id: "l2-move-r4", segmentId: "R4", t: 0.72, tMin: 0.58, tMax: 0.86, speedT: 0.22, lateralAmp: 7, lateralFreq: 1.9, radius: 8.5, kind: "crystal-drone", isMoving: true },
+  { id: "l2-move-x5", segmentId: "X5", t: 0.5, tMin: 0.22, tMax: 0.78, speedT: 0.3, lateralAmp: 5, lateralFreq: 2.6, radius: 8, kind: "crystal-drone", isMoving: true },
+];
+
+const LEVEL2_DORMANT_SPORE_SPECS = [
+  { id: "l2-spore-de1-mid", segmentId: "CDE1", t: 0.54, kind: "cycling", initialPhase: "warning", baseRadius: 6.5, bloomRadius: 11.2 },
+  { id: "l2-spore-de1-cap", segmentId: "CDE1", t: 0.96, kind: "deadend-cap", initialPhase: "dormant", baseRadius: 8.5, bloomRadius: 11.2 },
+  { id: "l2-spore-de2-mid", segmentId: "CDE2", t: 0.54, kind: "cycling", initialPhase: "dormant", baseRadius: 6.5, bloomRadius: 11.2 },
+  { id: "l2-spore-de2-cap", segmentId: "CDE2", t: 0.96, kind: "deadend-cap", initialPhase: "dormant", baseRadius: 8.5, bloomRadius: 11.2 },
+];
+
+const LEVEL2_CRYSTAL_CLUSTERS = [
+  { x: 96, y: 472, scale: 1.15, primary: "#22d3ee", secondary: "#818cf8", count: 5 },
+  { x: 904, y: 472, scale: 1.15, primary: "#38bdf8", secondary: "#a78bfa", count: 5 },
+  { x: 286, y: 292, scale: 0.75, primary: "#67e8f9", secondary: "#818cf8", count: 4 },
+  { x: 712, y: 292, scale: 0.75, primary: "#22d3ee", secondary: "#a78bfa", count: 4 },
+  { x: 432, y: 194, scale: 0.65, primary: "#a5f3fc", secondary: "#38bdf8", count: 3 },
+  { x: 564, y: 356, scale: 0.68, primary: "#38bdf8", secondary: "#818cf8", count: 3 },
+];
+
+const LEVEL2_GLOW_ANCHORS = [
+  { x: 54, y: 422, radius: 78, color: "rgba(34, 211, 238, 0.2)", phase: 0.3 },
+  { x: 946, y: 422, radius: 78, color: "rgba(56, 189, 248, 0.2)", phase: 1.4 },
+  { x: 642, y: 168, radius: 64, color: "rgba(129, 140, 248, 0.16)", phase: 2.1 },
+  { x: 498, y: 112, radius: 72, color: "rgba(103, 232, 249, 0.14)", phase: 0.8 },
+  { x: 498, y: 256, radius: 102, color: "rgba(34, 211, 238, 0.14)", phase: 1.9 },
+];
+
+const LEVEL2_EXPLORER_TOUR = [
+  { segmentId: "R6", dir: 1, pauseAtEnd: 0.7 },
+  { segmentId: "R1", dir: 1, pauseAtEnd: 0.5 },
+  { segmentId: "R2", dir: 1, pauseAtEnd: 0.6 },
+  { segmentId: "X5", dir: 1, pauseAtEnd: 1.0 },
+  { segmentId: "X2", dir: 1, pauseAtEnd: 0.6 },
+  { segmentId: "R4", dir: 1, pauseAtEnd: 0.6 },
+  { segmentId: "R5", dir: 1, pauseAtEnd: 1.1 },
+];
+
 function getCubicBezierPoint(curve, t) {
   const u = 1 - t;
   const tt = t * t;
@@ -580,17 +862,17 @@ function sampleLutByDistance(lut, targetDist) {
 }
 
 /**
- * Builds arc-length LUTs and node adjacency links for every hyphae pathway segment.
+ * Builds arc-length LUTs and node adjacency links for any pathway blueprint.
  */
-function buildTrackNetwork() {
+function buildTrackNetworkFrom(nodes, allSegments) {
   const segmentMap = {};
   const nodeLinks = {};
 
-  for (const node of NETWORK_NODES) {
+  for (const node of nodes) {
     nodeLinks[node.id] = [];
   }
 
-  for (const seg of ALL_PATHWAY_SEGMENTS) {
+  for (const seg of allSegments) {
     const lut = buildPipeLut([seg], 44);
     const entry = { config: seg, lut };
     segmentMap[seg.id] = entry;
@@ -598,31 +880,30 @@ function buildTrackNetwork() {
     const startSample = sampleSegmentLut(lut, 4);
     const endSample = sampleSegmentLut(lut, Math.max(0, lut.totalLength - 4));
 
-    nodeLinks[seg.from].push({
-      segmentId: seg.id,
-      dir: 1,
-      exitAngle: startSample.angle,
-    });
-    nodeLinks[seg.to].push({
-      segmentId: seg.id,
-      dir: -1,
-      exitAngle: endSample.angle + Math.PI,
-    });
+    if (nodeLinks[seg.from]) {
+      nodeLinks[seg.from].push({
+        segmentId: seg.id,
+        dir: 1,
+        exitAngle: startSample.angle,
+      });
+    }
+    if (nodeLinks[seg.to]) {
+      nodeLinks[seg.to].push({
+        segmentId: seg.id,
+        dir: -1,
+        exitAngle: endSample.angle + Math.PI,
+      });
+    }
   }
 
   return { segmentMap, nodeLinks };
 }
 
-const TRACK_NETWORK = buildTrackNetwork();
-
-/**
- * Precomputed 2D polyline corridors for fast, exact hyphae path boundary restrictions.
- */
-function buildPathCorridors() {
+function buildPathCorridorsFrom(allSegments) {
   const capsules = [];
   const steps = 24;
 
-  for (const seg of ALL_PATHWAY_SEGMENTS) {
+  for (const seg of allSegments) {
     const allowedRadius = seg.width * 0.44;
     let prev = getCubicBezierPoint(seg, 0);
     for (let i = 1; i <= steps; i++) {
@@ -647,11 +928,9 @@ function buildPathCorridors() {
   return capsules;
 }
 
-const PATH_CORRIDORS = buildPathCorridors();
-
-function buildDeadEndZones() {
-  return DEAD_END_SEGMENTS.map((seg) => {
-    const lut = TRACK_NETWORK.segmentMap[seg.id].lut;
+function buildDeadEndZonesFrom(deadEndSegments, network) {
+  return deadEndSegments.map((seg) => {
+    const lut = network.segmentMap[seg.id].lut;
     const mid = sampleSegmentLut(lut, lut.totalLength * 0.55);
     const tip = sampleSegmentLut(lut, lut.totalLength);
     return {
@@ -663,6 +942,40 @@ function buildDeadEndZones() {
       radius: 36,
     };
   });
+}
+
+function compileLevelBlueprint(spec) {
+  const allSegments = [
+    ...spec.mainSegments,
+    ...spec.branchSegments,
+    ...spec.deadEndSegments,
+  ];
+  const network = buildTrackNetworkFrom(spec.nodes, allSegments);
+  const corridors = buildPathCorridorsFrom(allSegments);
+  const deadEndZones = buildDeadEndZonesFrom(spec.deadEndSegments, network);
+  return {
+    ...spec,
+    allSegments,
+    network,
+    corridors,
+    deadEndZones,
+  };
+}
+
+function buildTrackNetwork() {
+  return buildTrackNetworkFrom(NETWORK_NODES, ALL_PATHWAY_SEGMENTS);
+}
+
+const TRACK_NETWORK = buildTrackNetwork();
+
+function buildPathCorridors() {
+  return buildPathCorridorsFrom(ALL_PATHWAY_SEGMENTS);
+}
+
+const PATH_CORRIDORS = buildPathCorridors();
+
+function buildDeadEndZones() {
+  return buildDeadEndZonesFrom(DEAD_END_SEGMENTS, TRACK_NETWORK);
 }
 
 const DEAD_END_ZONES = buildDeadEndZones();
@@ -683,14 +996,14 @@ function clampToCanvas(x, y) {
  * Restricts a candidate (x, y) position to stay within the glowing hyphae pathways
  * and junction hubs, projecting smoothly back onto the nearest path edge if outside.
  */
-function constrainToHyphaePath(x, y) {
+function constrainToHyphaePath(x, y, bp = getActiveBlueprint()) {
   let bestDistToCenter = Infinity;
   let bestClearance = Infinity;
   let bestClosestX = x;
   let bestClosestY = y;
   let bestAllowedRadius = 12;
 
-  for (const cap of PATH_CORRIDORS) {
+  for (const cap of bp.corridors) {
     const t = Math.max(
       0,
       Math.min(1, ((x - cap.ax) * cap.dx + (y - cap.ay) * cap.dy) / cap.lenSq)
@@ -709,7 +1022,7 @@ function constrainToHyphaePath(x, y) {
     }
   }
 
-  for (const node of NETWORK_NODES) {
+  for (const node of bp.nodes) {
     if (node.radius <= 0) continue;
     const dist = Math.hypot(x - node.x, y - node.y);
     const allowed = node.radius + 2;
@@ -765,19 +1078,33 @@ const OBSTACLE_SPECS = [
   { id: "obs-m5-mid", segmentId: "M5", t: 0.5, lateralOffset: 13.5, radius: 7, kind: "crystal" },
 ];
 
-function createObstacles(vessels) {
-  const obstacles = OBSTACLE_SPECS.map((spec, idx) => {
-    const segEntry = TRACK_NETWORK.segmentMap[spec.segmentId];
+function createObstacles(vessels, bp = getActiveBlueprint()) {
+  const obstacles = bp.obstacleSpecs.map((spec, idx) => {
+    const segEntry = bp.network.segmentMap[spec.segmentId];
     const dist = segEntry.lut.totalLength * spec.t;
     const sample = sampleSegmentLut(segEntry.lut, dist);
     const perpX = -Math.sin(sample.angle);
     const perpY = Math.cos(sample.angle);
+    const latOffset = spec.lateralOffset || 0;
 
     return {
       id: spec.id,
+      segmentId: spec.segmentId,
       kind: spec.kind,
-      x: sample.x + perpX * spec.lateralOffset,
-      y: sample.y + perpY * spec.lateralOffset,
+      isMoving: Boolean(spec.isMoving),
+      baseT: spec.t,
+      t: spec.t,
+      tMin: spec.tMin !== undefined ? spec.tMin : spec.t,
+      tMax: spec.tMax !== undefined ? spec.tMax : spec.t,
+      dirT: idx % 2 === 0 ? 1 : -1,
+      speedT: spec.speedT || 0,
+      lateralOffset: latOffset,
+      lateralAmp: spec.lateralAmp || 0,
+      lateralFreq: spec.lateralFreq || 2.0,
+      x: sample.x + perpX * latOffset,
+      y: sample.y + perpY * latOffset,
+      vx: 0,
+      vy: 0,
       radius: spec.radius,
       hitFlash: 0,
       wobble: 0,
@@ -786,17 +1113,19 @@ function createObstacles(vessels) {
     };
   });
 
-  // Prevent any static overlap with vessels, junction nodes, or other obstacles
+  // Prevent any static overlap with vessels, junction nodes, or other static obstacles
   const anchors = [
     ...vessels.map((v) => ({ x: v.x, y: v.y, radius: v.width * 0.55 })),
-    ...NETWORK_NODES.map((n) => ({ x: n.x, y: n.y, radius: Math.max(12, n.radius) })),
+    ...bp.nodes.map((n) => ({ x: n.x, y: n.y, radius: Math.max(12, n.radius) })),
   ];
 
   for (let pass = 0; pass < 3; pass++) {
     for (let i = 0; i < obstacles.length; i++) {
       const a = obstacles[i];
+      if (a.isMoving) continue;
       for (let j = i + 1; j < obstacles.length; j++) {
         const b = obstacles[j];
+        if (b.isMoving) continue;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const dist = Math.hypot(dx, dy);
@@ -848,9 +1177,9 @@ const DORMANT_SPORE_CYCLE_CONFIG = Object.freeze({
   blooming: { duration: 2.0, next: "dormant" },
 });
 
-function createDormantSporeObstacles() {
-  return DORMANT_SPORE_SPECS.map((spec, idx) => {
-    const segEntry = TRACK_NETWORK.segmentMap[spec.segmentId];
+function createDormantSporeObstacles(bp = getActiveBlueprint()) {
+  return bp.dormantSporeSpecs.map((spec, idx) => {
+    const segEntry = bp.network.segmentMap[spec.segmentId];
     const dist = segEntry.lut.totalLength * spec.t;
     const sample = sampleSegmentLut(segEntry.lut, dist);
     const phaseState = spec.initialPhase || "dormant";
@@ -913,11 +1242,72 @@ const EXPLORER_TOUR = [
   { segmentId: "M3", dir: 1, pauseAtEnd: 1.4 },
 ];
 
+const LEVEL_BLUEPRINTS = {
+  1: {
+    id: 1,
+    theme: "fungal-grove",
+    nodes: NETWORK_NODES,
+    mainSegments: MAIN_CIRCUIT_SEGMENTS,
+    branchSegments: BRANCH_ROUTE_SEGMENTS,
+    deadEndSegments: DEAD_END_SEGMENTS,
+    deadEndNodes: DEAD_END_NODES,
+    allSegments: ALL_PATHWAY_SEGMENTS,
+    network: TRACK_NETWORK,
+    corridors: PATH_CORRIDORS,
+    deadEndZones: DEAD_END_ZONES,
+    siphonSystems: SIPHON_SYSTEMS,
+    vesselLayouts: VESSEL_LAYOUTS,
+    gateLayouts: GATE_LAYOUTS,
+    barrierLayouts: BARRIER_LAYOUTS,
+    obstacleSpecs: OBSTACLE_SPECS,
+    dormantSporeSpecs: DORMANT_SPORE_SPECS,
+    glowAnchors: GLOW_ANCHORS,
+    crystalClusters: [],
+    explorerTour: EXPLORER_TOUR,
+    startSegmentId: "M4",
+    finishX: 498,
+    finishY: 410,
+  },
+  2: compileLevelBlueprint({
+    id: 2,
+    theme: "crystal-cavern",
+    nodes: LEVEL2_NODES,
+    mainSegments: LEVEL2_MAIN_SEGMENTS,
+    branchSegments: LEVEL2_BRANCH_SEGMENTS,
+    deadEndSegments: LEVEL2_DEAD_END_SEGMENTS,
+    deadEndNodes: LEVEL2_DEAD_END_NODES,
+    siphonSystems: LEVEL2_SIPHON_SYSTEMS,
+    vesselLayouts: LEVEL2_VESSEL_LAYOUTS,
+    gateLayouts: LEVEL2_GATE_LAYOUTS,
+    barrierLayouts: LEVEL2_BARRIER_LAYOUTS,
+    obstacleSpecs: LEVEL2_OBSTACLE_SPECS,
+    dormantSporeSpecs: LEVEL2_DORMANT_SPORE_SPECS,
+    glowAnchors: LEVEL2_GLOW_ANCHORS,
+    crystalClusters: LEVEL2_CRYSTAL_CLUSTERS,
+    explorerTour: LEVEL2_EXPLORER_TOUR,
+    startSegmentId: "R6",
+    finishX: 498,
+    finishY: 410,
+  }),
+};
+LEVEL_BLUEPRINTS[3] = LEVEL_BLUEPRINTS[2];
+
+let activeBlueprintLevelId = 1;
+
+function getBlueprintForLevel(levelId = 1) {
+  return LEVEL_BLUEPRINTS[Number(levelId)] || LEVEL_BLUEPRINTS[1];
+}
+
+function getActiveBlueprint() {
+  return getBlueprintForLevel(activeBlueprintLevelId);
+}
+
 /**
- * Creates the Fantasy Fungal Explorer player character placed at the Start Gate on M4.
+ * Creates the Fantasy Fungal Explorer player character placed at the Start Gate.
  */
-function createFungalExplorer() {
-  const startSeg = TRACK_NETWORK.segmentMap.M4;
+function createFungalExplorer(bp = getActiveBlueprint()) {
+  const startSegId = bp.startSegmentId || "M4";
+  const startSeg = bp.network.segmentMap[startSegId];
   const startSample = sampleSegmentLut(startSeg.lut, 0);
   const trailParticles = [];
   for (let i = 0; i < 20; i++) {
@@ -952,7 +1342,7 @@ function createFungalExplorer() {
     vx: 0,
     vy: 0,
     radius: 6,
-    segmentId: "M4",
+    segmentId: startSegId,
     dist: 0,
     dir: 1,
     angle: startSample.angle,
@@ -1072,9 +1462,10 @@ function traceClepsydraVesselPath(context, x, y, width, height) {
  * Instantiates clepsydra vessel objects with measurement state, target levels,
  * smooth animated fill tracking, drips, ripples, and bubbles.
  */
-function createClepsydraVessels() {
-  const defaultTolerance = LEVELS[0].matchTolerance;
-  return VESSEL_LAYOUTS.map((cfg, idx) => {
+function createClepsydraVessels(bp = getActiveBlueprint()) {
+  const levelCfg = LEVELS.find((l) => l.id === bp.id) || LEVELS[0];
+  const defaultTolerance = levelCfg.matchTolerance;
+  return bp.vesselLayouts.map((cfg, idx) => {
     const isMatched = Math.abs(cfg.initialFill - cfg.targetLevel) <= defaultTolerance;
     return {
       id: cfg.id,
@@ -1128,11 +1519,13 @@ function createClepsydraVessels() {
 }
 
 /**
- * Instantiates animated sluice gate objects along the hyphae racing circuit.
+ * Instantiates animated sluice gate objects along the active racing circuit.
  */
-function createClepsydraGates() {
-  return GATE_LAYOUTS.map((cfg, idx) => {
-    const segEntry = TRACK_NETWORK.segmentMap[cfg.segmentId];
+function createClepsydraGates(bp = getActiveBlueprint()) {
+  const levelCfg = LEVELS.find((l) => l.id === bp.id) || LEVELS[0];
+  const timedChallenge = Boolean(levelCfg.timedGateChallenges);
+  return bp.gateLayouts.map((cfg, idx) => {
+    const segEntry = bp.network.segmentMap[cfg.segmentId];
     const dist = segEntry.lut.totalLength * cfg.t;
     const sample = sampleSegmentLut(segEntry.lut, dist);
     const segHalfWidth = (segEntry.config.width || 34) * 0.5;
@@ -1160,6 +1553,9 @@ function createClepsydraGates() {
       openDuration: cfg.alignOpenDuration,
       alignOpenDuration: cfg.alignOpenDuration,
       matchOpenDuration: cfg.matchOpenDuration,
+      timedChallenge,
+      timedWindowDuration: cfg.timedBonusWindow || 4.2,
+      timedWindowRemaining: 0,
       openReason: "locked", // "locked" | "matched" | "aligned" | "manual" | "circuit"
       closingWarning: false,
       passAwarded: false,
@@ -1181,9 +1577,9 @@ function createClepsydraGates() {
 /**
  * Instantiates color-coded barrier entities across inner branch routes.
  */
-function createColorCodedBarriers() {
-  return BARRIER_LAYOUTS.map((cfg, idx) => {
-    const segEntry = TRACK_NETWORK.segmentMap[cfg.segmentId];
+function createColorCodedBarriers(bp = getActiveBlueprint()) {
+  return bp.barrierLayouts.map((cfg, idx) => {
+    const segEntry = bp.network.segmentMap[cfg.segmentId];
     const dist = segEntry.lut.totalLength * cfg.t;
     const sample = sampleSegmentLut(segEntry.lut, dist);
     const segHalfWidth = (segEntry.config.width || 24) * 0.5;
@@ -1230,8 +1626,8 @@ function createColorCodedBarriers() {
   });
 }
 
-function createSiphonState() {
-  return SIPHON_SYSTEMS.map((sys, sysIdx) => {
+function createSiphonState(bp = getActiveBlueprint()) {
+  return bp.siphonSystems.map((sys, sysIdx) => {
     const lut = buildPipeLut(sys.segments, 48);
     const pipeDroplets = [];
     const dropletCount = 8;
@@ -1274,58 +1670,6 @@ function createSiphonState() {
         { dx: 4, y: 18, r: 1.8, speed: 15, phase: 1.6 },
         { dx: 11, y: 8, r: 1.2, speed: 10, phase: 2.8 },
       ],
-    };
-  });
-}
-
-/**
- * Instantiates color-coded barrier entities across inner branch routes.
- */
-function createColorCodedBarriers() {
-  return BARRIER_LAYOUTS.map((cfg, idx) => {
-    const segEntry = TRACK_NETWORK.segmentMap[cfg.segmentId];
-    const dist = segEntry.lut.totalLength * cfg.t;
-    const sample = sampleSegmentLut(segEntry.lut, dist);
-    const segHalfWidth = (segEntry.config.width || 24) * 0.5;
-    const dirX = Math.cos(sample.angle);
-    const dirY = Math.sin(sample.angle);
-    const initialMode = BARRIER_CYCLE_ORDER[cfg.initialColorIndex % BARRIER_CYCLE_ORDER.length];
-    const modeSpec = BARRIER_COLOR_CONFIG[initialMode];
-
-    return {
-      id: cfg.id,
-      label: cfg.label,
-      linkedVesselId: cfg.linkedVesselId,
-      segmentId: cfg.segmentId,
-      x: sample.x,
-      y: sample.y,
-      angle: sample.angle,
-      dirX,
-      dirY,
-      perpX: -dirY,
-      perpY: dirX,
-      halfSpan: segHalfWidth + 3,
-      thickness: 8,
-      initialColorIndex: cfg.initialColorIndex,
-      colorIndex: cfg.initialColorIndex % BARRIER_CYCLE_ORDER.length,
-      colorMode: initialMode,
-      cycleTimer: modeSpec.duration,
-      cycleDuration: modeSpec.duration,
-      activationDelay: cfg.activationDelay,
-      activationTimer: cfg.activationDelay,
-      isActivated: false,
-      activationProgress: 0,
-      activationPulse: 0,
-      shiftFlash: 0,
-      hitFlash: 0,
-      cooldown: 0,
-      isHovered: false,
-      hoverGlow: 0,
-      isProximityTarget: false,
-      playerInside: false,
-      passAwarded: false,
-      passCount: 0,
-      phase: idx * 0.9,
     };
   });
 }
@@ -1393,7 +1737,7 @@ function createGroveParticles(count) {
 const initialVessels = createClepsydraVessels();
 
 const gameState = {
-  phase: "level-1-progression",
+  phase: "level-2-crystal-siphon-raceway",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -1452,6 +1796,7 @@ const gameState = {
     beatAlignHits: 0,
     rhythmMasterAwarded: false,
     gatesTraversed: 0,
+    timedGatesCleared: 0,
     outcome: null, // "victory" | "timeout" | null
     timeBonus: 0,
     completionBonus: 0,
@@ -1463,7 +1808,7 @@ const gameState = {
     particles: createGroveParticles(38),
     siphons: createSiphonState(),
     clickBursts: createClickBursts(12),
-    transferPulses: createTransferPulses(8),
+    transferPulses: createTransferPulses(12),
     collisionSparks: createCollisionSparks(24),
   },
   loop: {
@@ -1479,6 +1824,7 @@ const gameState = {
     fpsSampleTime: 0,
   },
   entities: {
+    activeBlueprintId: 1,
     player: createFungalExplorer(),
     track: {
       nodes: NETWORK_NODES,
@@ -1564,6 +1910,7 @@ const CanvasRenderer = {
   ctx: null,
   dpr: 1,
   backgroundBuffer: null,
+  backgroundBuffers: {},
 
   init() {
     const canvas = document.getElementById("gameCanvas");
@@ -1581,8 +1928,19 @@ const CanvasRenderer = {
     this.canvas = canvas;
     this.ctx = ctx;
     this.configureResolution();
-    this.backgroundBuffer = this.buildBackgroundBuffer();
+    this.backgroundBuffers = {};
+    this.backgroundBuffer = this.getBackgroundBuffer(1);
     return true;
+  },
+
+  getBackgroundBuffer(levelId = 1) {
+    const bp = getBlueprintForLevel(levelId);
+    const cacheKey = String(bp.id);
+    if (!this.backgroundBuffers[cacheKey]) {
+      this.backgroundBuffers[cacheKey] = this.buildBackgroundBuffer(bp);
+    }
+    this.backgroundBuffer = this.backgroundBuffers[cacheKey];
+    return this.backgroundBuffers[cacheKey];
   },
 
   configureResolution() {
@@ -1596,12 +1954,20 @@ const CanvasRenderer = {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   },
 
-  drawCavernBackdrop(bctx, width, height) {
+  drawCavernBackdrop(bctx, width, height, bp = LEVEL_BLUEPRINTS[1]) {
+    const isCrystal = bp.theme === "crystal-cavern";
     const skyGrad = bctx.createLinearGradient(0, 0, 0, height);
-    skyGrad.addColorStop(0, PALETTE.cavernTop);
-    skyGrad.addColorStop(0.36, PALETTE.cavernMid);
-    skyGrad.addColorStop(0.76, "#0a1912");
-    skyGrad.addColorStop(1, PALETTE.cavernDeep);
+    if (isCrystal) {
+      skyGrad.addColorStop(0, "#030714");
+      skyGrad.addColorStop(0.38, "#07152b");
+      skyGrad.addColorStop(0.76, "#061b2f");
+      skyGrad.addColorStop(1, "#030917");
+    } else {
+      skyGrad.addColorStop(0, PALETTE.cavernTop);
+      skyGrad.addColorStop(0.36, PALETTE.cavernMid);
+      skyGrad.addColorStop(0.76, "#0a1912");
+      skyGrad.addColorStop(1, PALETTE.cavernDeep);
+    }
     bctx.fillStyle = skyGrad;
     bctx.fillRect(0, 0, width, height);
 
@@ -1613,14 +1979,20 @@ const CanvasRenderer = {
       height * 0.45,
       430
     );
-    groveMist.addColorStop(0, "rgba(34, 211, 238, 0.09)");
-    groveMist.addColorStop(0.5, "rgba(16, 185, 129, 0.07)");
-    groveMist.addColorStop(1, "rgba(0, 0, 0, 0)");
+    if (isCrystal) {
+      groveMist.addColorStop(0, "rgba(34, 211, 238, 0.14)");
+      groveMist.addColorStop(0.55, "rgba(99, 102, 241, 0.09)");
+      groveMist.addColorStop(1, "rgba(0, 0, 0, 0)");
+    } else {
+      groveMist.addColorStop(0, "rgba(34, 211, 238, 0.09)");
+      groveMist.addColorStop(0.5, "rgba(16, 185, 129, 0.07)");
+      groveMist.addColorStop(1, "rgba(0, 0, 0, 0)");
+    }
     bctx.fillStyle = groveMist;
     bctx.fillRect(0, 0, width, height);
 
     bctx.save();
-    bctx.fillStyle = PALETTE.earthDark;
+    bctx.fillStyle = isCrystal ? "#050d1e" : PALETTE.earthDark;
     bctx.beginPath();
     bctx.moveTo(0, 0);
     bctx.lineTo(width, 0);
@@ -1630,7 +2002,7 @@ const CanvasRenderer = {
     bctx.closePath();
     bctx.fill();
 
-    bctx.strokeStyle = "rgba(52, 211, 153, 0.045)";
+    bctx.strokeStyle = isCrystal ? "rgba(103, 232, 249, 0.08)" : "rgba(52, 211, 153, 0.045)";
     bctx.lineWidth = 1.2;
     for (let y = 128; y < 410; y += 68) {
       bctx.beginPath();
@@ -1639,6 +2011,162 @@ const CanvasRenderer = {
       bctx.stroke();
     }
     bctx.restore();
+  },
+
+  drawCrystalCluster(bctx, cluster) {
+    const { x, y, scale, primary, secondary, count } = cluster;
+    bctx.save();
+    bctx.translate(x, y);
+    bctx.scale(scale, scale);
+
+    const pool = bctx.createRadialGradient(0, -10, 4, 0, -10, 56);
+    pool.addColorStop(0, "rgba(34, 211, 238, 0.24)");
+    pool.addColorStop(0.6, "rgba(129, 140, 248, 0.12)");
+    pool.addColorStop(1, "rgba(0, 0, 0, 0)");
+    bctx.fillStyle = pool;
+    bctx.beginPath();
+    bctx.arc(0, -10, 56, 0, Math.PI * 2);
+    bctx.fill();
+
+    const shards = [
+      { dx: 0, h: 66, w: 15, tilt: 0, col: primary },
+      { dx: -15, h: 46, w: 11, tilt: -0.28, col: secondary },
+      { dx: 15, h: 48, w: 11, tilt: 0.26, col: primary },
+      { dx: -26, h: 30, w: 8, tilt: -0.45, col: primary },
+      { dx: 26, h: 32, w: 8, tilt: 0.44, col: secondary },
+    ];
+
+    for (let i = 0; i < Math.min(count, shards.length); i++) {
+      const sh = shards[i];
+      bctx.save();
+      bctx.translate(sh.dx, 0);
+      bctx.rotate(sh.tilt);
+
+      const shardGrad = bctx.createLinearGradient(-sh.w, -sh.h, sh.w, 6);
+      shardGrad.addColorStop(0, "#e0f2fe");
+      shardGrad.addColorStop(0.35, sh.col);
+      shardGrad.addColorStop(1, "rgba(12, 34, 68, 0.92)");
+
+      bctx.fillStyle = shardGrad;
+      bctx.strokeStyle = "#bae6fd";
+      bctx.lineWidth = 1.25;
+      bctx.beginPath();
+      bctx.moveTo(0, -sh.h);
+      bctx.lineTo(sh.w * 0.72, -sh.h * 0.34);
+      bctx.lineTo(sh.w * 0.56, 4);
+      bctx.lineTo(-sh.w * 0.56, 4);
+      bctx.lineTo(-sh.w * 0.72, -sh.h * 0.34);
+      bctx.closePath();
+      bctx.fill();
+      bctx.stroke();
+
+      // Facet highlight ridge
+      bctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+      bctx.lineWidth = 1;
+      bctx.beginPath();
+      bctx.moveTo(0, -sh.h);
+      bctx.lineTo(sh.w * 0.08, 3);
+      bctx.stroke();
+      bctx.restore();
+    }
+
+    bctx.fillStyle = "#081426";
+    bctx.beginPath();
+    bctx.ellipse(0, 4, 34, 8, 0, 0, Math.PI * 2);
+    bctx.fill();
+    bctx.restore();
+  },
+
+  drawCrystalCavernEnvironment(bctx, width, height, bp) {
+    bctx.save();
+
+    // Distant illuminated crystalline spire arches
+    const spires = [
+      { x: 260, baseY: 420, h: 175, w: 32, col: "rgba(34, 211, 238, 0.14)" },
+      { x: 498, baseY: 410, h: 215, w: 42, col: "rgba(129, 140, 248, 0.14)" },
+      { x: 740, baseY: 420, h: 175, w: 32, col: "rgba(56, 189, 248, 0.14)" },
+    ];
+    for (const sp of spires) {
+      bctx.fillStyle = sp.col;
+      bctx.beginPath();
+      bctx.moveTo(sp.x, sp.baseY - sp.h);
+      bctx.lineTo(sp.x + sp.w, sp.baseY);
+      bctx.lineTo(sp.x - sp.w, sp.baseY);
+      bctx.closePath();
+      bctx.fill();
+    }
+
+    // Hanging ceiling crystal stalactites
+    const stalactites = [
+      { x: 56, h: 86, w: 15, col: "#22d3ee" },
+      { x: 164, h: 64, w: 12, col: "#818cf8" },
+      { x: 344, h: 52, w: 10, col: "#38bdf8" },
+      { x: 656, h: 52, w: 10, col: "#38bdf8" },
+      { x: 836, h: 64, w: 12, col: "#818cf8" },
+      { x: 944, h: 88, w: 15, col: "#22d3ee" },
+    ];
+    for (const st of stalactites) {
+      bctx.fillStyle = "rgba(12, 42, 74, 0.78)";
+      bctx.strokeStyle = st.col;
+      bctx.lineWidth = 1.1;
+      bctx.beginPath();
+      bctx.moveTo(st.x - st.w, 0);
+      bctx.lineTo(st.x + st.w, 0);
+      bctx.lineTo(st.x + st.w * 0.4, st.h * 0.52);
+      bctx.lineTo(st.x, st.h);
+      bctx.lineTo(st.x - st.w * 0.4, st.h * 0.52);
+      bctx.closePath();
+      bctx.fill();
+      bctx.stroke();
+    }
+
+    // Lower crystalline shelf banks
+    bctx.fillStyle = "#061529";
+    bctx.beginPath();
+    bctx.moveTo(0, 428);
+    bctx.quadraticCurveTo(250, 392, 500, 412);
+    bctx.quadraticCurveTo(750, 392, width, 428);
+    bctx.lineTo(width, height);
+    bctx.lineTo(0, height);
+    bctx.closePath();
+    bctx.fill();
+
+    const bankGrad = bctx.createLinearGradient(0, 446, 0, height);
+    bankGrad.addColorStop(0, "#0b223d");
+    bankGrad.addColorStop(1, "#040c1a");
+    bctx.fillStyle = bankGrad;
+    bctx.beginPath();
+    bctx.moveTo(0, 456);
+    bctx.bezierCurveTo(190, 434, 340, 468, 500, 474);
+    bctx.bezierCurveTo(660, 468, 810, 434, width, 456);
+    bctx.lineTo(width, height);
+    bctx.lineTo(0, height);
+    bctx.closePath();
+    bctx.fill();
+
+    bctx.strokeStyle = "#38bdf8";
+    bctx.lineWidth = 3;
+    bctx.beginPath();
+    bctx.moveTo(0, 456);
+    bctx.bezierCurveTo(190, 434, 340, 468, 500, 474);
+    bctx.bezierCurveTo(660, 468, 810, 434, width, 456);
+    bctx.stroke();
+
+    // Luminous crystal veins feeding ceiling siphons
+    for (const sys of bp.siphonSystems) {
+      bctx.strokeStyle = "rgba(103, 232, 249, 0.34)";
+      bctx.lineWidth = 1.8;
+      bctx.beginPath();
+      bctx.moveTo(sys.ceilingDropX - 24, 0);
+      bctx.quadraticCurveTo(sys.ceilingDropX - 8, 28, sys.ceilingDropX, sys.ceilingStartY);
+      bctx.stroke();
+    }
+
+    bctx.restore();
+
+    for (const cluster of bp.crystalClusters || []) {
+      this.drawCrystalCluster(bctx, cluster);
+    }
   },
 
   drawDistantGrove(bctx, width, height) {
@@ -1749,70 +2277,81 @@ const CanvasRenderer = {
     bctx.restore();
   },
 
-  drawHyphaeNetworkPathways(bctx) {
+  drawHyphaeNetworkPathways(bctx, bp = LEVEL_BLUEPRINTS[1]) {
+    const isCrystal = bp.theme === "crystal-cavern";
+    const segments = bp.allSegments;
+    const nodes = bp.nodes;
     bctx.save();
     bctx.lineCap = "round";
     bctx.lineJoin = "round";
 
-    for (const seg of ALL_PATHWAY_SEGMENTS) {
+    for (const seg of segments) {
       traceCurve(bctx, seg);
-      bctx.strokeStyle = PALETTE.earthMid;
+      bctx.strokeStyle = isCrystal ? "#0a1c34" : PALETTE.earthMid;
       bctx.lineWidth = seg.width + 24;
       bctx.stroke();
 
-      bctx.strokeStyle = PALETTE.mossMid;
+      bctx.strokeStyle = isCrystal ? "#102d4d" : PALETTE.mossMid;
       bctx.lineWidth = seg.width + 16;
       bctx.stroke();
     }
 
-    for (const seg of ALL_PATHWAY_SEGMENTS) {
+    for (const seg of segments) {
       traceCurve(bctx, seg);
       bctx.strokeStyle = seg.isDeadEnd
         ? "rgba(245, 158, 11, 0.16)"
-        : seg.tone === "cyan"
-          ? "rgba(34, 211, 238, 0.16)"
-          : "rgba(74, 222, 128, 0.16)";
+        : seg.tone === "crystal"
+          ? "rgba(129, 140, 248, 0.2)"
+          : seg.tone === "cyan"
+            ? "rgba(34, 211, 238, 0.18)"
+            : "rgba(74, 222, 128, 0.16)";
       bctx.lineWidth = seg.width + 12;
       bctx.stroke();
     }
 
-    for (const seg of ALL_PATHWAY_SEGMENTS) {
+    for (const seg of segments) {
       traceCurve(bctx, seg);
       bctx.strokeStyle = seg.isDeadEnd
         ? "rgba(245, 158, 11, 0.62)"
-        : seg.tone === "cyan"
-          ? "rgba(34, 211, 238, 0.82)"
-          : "rgba(74, 222, 128, 0.8)";
+        : seg.tone === "crystal"
+          ? "rgba(129, 140, 248, 0.84)"
+          : seg.tone === "cyan"
+            ? "rgba(34, 211, 238, 0.82)"
+            : "rgba(74, 222, 128, 0.8)";
       bctx.lineWidth = seg.width + 5;
       bctx.stroke();
     }
 
-    for (const seg of ALL_PATHWAY_SEGMENTS) {
+    for (const seg of segments) {
       traceCurve(bctx, seg);
-      bctx.strokeStyle = PALETTE.roadbedDark;
+      bctx.strokeStyle = isCrystal ? "#061124" : PALETTE.roadbedDark;
       bctx.lineWidth = seg.width - 2;
       bctx.stroke();
     }
 
-    for (const seg of ALL_PATHWAY_SEGMENTS) {
+    for (const seg of segments) {
       traceCurve(bctx, seg);
 
       bctx.save();
       bctx.setLineDash(seg.isDeadEnd ? [10, 8] : [22, 10, 8, 12]);
       bctx.strokeStyle = seg.isDeadEnd
         ? "rgba(251, 191, 36, 0.2)"
-        : seg.tone === "cyan"
-          ? "rgba(103, 232, 249, 0.16)"
-          : "rgba(110, 231, 183, 0.16)";
+        : seg.tone === "crystal"
+          ? "rgba(165, 180, 252, 0.22)"
+          : seg.tone === "cyan"
+            ? "rgba(103, 232, 249, 0.16)"
+            : "rgba(110, 231, 183, 0.16)";
       bctx.lineWidth = seg.width * 0.44;
       bctx.stroke();
 
       bctx.setLineDash(seg.isDeadEnd ? [6, 8] : [12, 16]);
       bctx.strokeStyle = seg.isDeadEnd
         ? "rgba(251, 191, 36, 0.46)"
-        : seg.tone === "cyan"
-          ? "rgba(165, 243, 252, 0.34)"
-          : "rgba(167, 243, 208, 0.34)";
+        : seg.tone === "crystal"
+          ? "rgba(196, 181, 253, 0.4)"
+          : seg.tone === "cyan"
+            ? "rgba(165, 243, 252, 0.34)"
+            : "rgba(167, 243, 208, 0.34)";
       bctx.lineWidth = 2;
       bctx.stroke();
       bctx.restore();
@@ -1828,17 +2367,19 @@ const CanvasRenderer = {
         bctx.arc(pt.x + spread * 0.35, pt.y + spread * 0.45, 1.7, 0, Math.PI * 2);
         bctx.fillStyle = seg.isDeadEnd
           ? "rgba(251, 191, 36, 0.32)"
-          : (i + (seg.tone === "cyan" ? 0 : 1)) % 2 === 0
-            ? "rgba(34, 211, 238, 0.3)"
-            : "rgba(74, 222, 128, 0.3)";
+          : seg.tone === "crystal"
+            ? (i % 2 === 0 ? "rgba(165, 180, 252, 0.38)" : "rgba(56, 189, 248, 0.36)")
+            : (i + (seg.tone === "cyan" ? 0 : 1)) % 2 === 0
+              ? "rgba(34, 211, 238, 0.3)"
+              : "rgba(74, 222, 128, 0.3)";
         bctx.fill();
       }
     }
 
-    for (const node of NETWORK_NODES) {
+    for (const node of nodes) {
       bctx.beginPath();
       bctx.arc(node.x, node.y, node.radius + 3, 0, Math.PI * 2);
-      bctx.fillStyle = PALETTE.roadbedDark;
+      bctx.fillStyle = isCrystal ? "#061124" : PALETTE.roadbedDark;
       bctx.fill();
 
       bctx.beginPath();
@@ -1861,7 +2402,7 @@ const CanvasRenderer = {
       } else {
         bctx.beginPath();
         bctx.arc(node.x, node.y, node.radius * 0.52, 0, Math.PI * 2);
-        bctx.fillStyle = "rgba(16, 48, 38, 0.85)";
+        bctx.fillStyle = isCrystal ? "rgba(12, 42, 74, 0.88)" : "rgba(16, 48, 38, 0.85)";
         bctx.fill();
         bctx.strokeStyle = "rgba(165, 243, 252, 0.5)";
         bctx.lineWidth = 1.2;
@@ -1874,8 +2415,8 @@ const CanvasRenderer = {
       }
     }
 
-    const gateX = 498;
-    const gateY = 410;
+    const gateX = bp.finishX || 498;
+    const gateY = bp.finishY || 410;
     bctx.strokeStyle = PALETTE.cyanBright;
     bctx.lineWidth = 3;
     bctx.beginPath();
@@ -2026,12 +2567,12 @@ const CanvasRenderer = {
     bctx.restore();
   },
 
-  drawSiphonCasings(bctx) {
+  drawSiphonCasings(bctx, bp = LEVEL_BLUEPRINTS[1]) {
     bctx.save();
     bctx.lineCap = "round";
     bctx.lineJoin = "round";
 
-    for (const sys of SIPHON_SYSTEMS) {
+    for (const sys of bp.siphonSystems) {
       traceSegmentChain(bctx, sys.segments);
       bctx.strokeStyle = "rgba(56, 189, 248, 0.16)";
       bctx.lineWidth = 22;
@@ -2111,7 +2652,7 @@ const CanvasRenderer = {
     bctx.restore();
   },
 
-  buildBackgroundBuffer() {
+  buildBackgroundBuffer(bp = LEVEL_BLUEPRINTS[1]) {
     const { logicalWidth, logicalHeight } = GAME_CONFIG;
     const buffer = document.createElement("canvas");
     buffer.width = logicalWidth;
@@ -2120,20 +2661,26 @@ const CanvasRenderer = {
     const bctx = buffer.getContext("2d");
     if (!bctx) return null;
 
-    this.drawCavernBackdrop(bctx, logicalWidth, logicalHeight);
-    this.drawDistantGrove(bctx, logicalWidth, logicalHeight);
-    this.drawOrganicRoots(bctx);
-    this.drawHyphaeNetworkPathways(bctx);
+    this.drawCavernBackdrop(bctx, logicalWidth, logicalHeight, bp);
+    if (bp.theme === "crystal-cavern") {
+      this.drawCrystalCavernEnvironment(bctx, logicalWidth, logicalHeight, bp);
+      this.drawHyphaeNetworkPathways(bctx, bp);
+      this.drawSiphonCasings(bctx, bp);
+    } else {
+      this.drawDistantGrove(bctx, logicalWidth, logicalHeight);
+      this.drawOrganicRoots(bctx);
+      this.drawHyphaeNetworkPathways(bctx, bp);
 
-    for (const tree of FUNGAL_TREES) {
-      this.drawFungalTree(bctx, tree);
+      for (const tree of FUNGAL_TREES) {
+        this.drawFungalTree(bctx, tree);
+      }
+
+      for (const cluster of MUSHROOM_CLUSTERS) {
+        this.drawGlowingMushroomCluster(bctx, cluster);
+      }
+
+      this.drawSiphonCasings(bctx, bp);
     }
-
-    for (const cluster of MUSHROOM_CLUSTERS) {
-      this.drawGlowingMushroomCluster(bctx, cluster);
-    }
-
-    this.drawSiphonCasings(bctx);
 
     return buffer;
   },
@@ -3083,16 +3630,19 @@ const CanvasRenderer = {
     const ctx = this.ctx;
     const { logicalWidth, logicalHeight } = GAME_CONFIG;
     const elapsed = state.loop.totalElapsed;
+    const bp = getBlueprintForLevel(state.currentLevel);
+    const isCrystal = bp.theme === "crystal-cavern";
+    const bgBuf = this.getBackgroundBuffer(state.currentLevel);
 
-    if (this.backgroundBuffer) {
-      ctx.drawImage(this.backgroundBuffer, 0, 0, logicalWidth, logicalHeight);
+    if (bgBuf) {
+      ctx.drawImage(bgBuf, 0, 0, logicalWidth, logicalHeight);
     } else {
       ctx.fillStyle = PALETTE.cavernMid;
       ctx.fillRect(0, 0, logicalWidth, logicalHeight);
     }
 
     ctx.save();
-    for (const anchor of GLOW_ANCHORS) {
+    for (const anchor of bp.glowAnchors) {
       const breath = 0.72 + 0.28 * Math.sin(elapsed * 1.4 + anchor.phase);
       ctx.globalAlpha = breath;
       const halo = ctx.createRadialGradient(
@@ -3113,7 +3663,7 @@ const CanvasRenderer = {
     ctx.restore();
 
     ctx.save();
-    for (const node of NETWORK_NODES) {
+    for (const node of bp.nodes) {
       const pulse = 0.45 + 0.35 * Math.sin(elapsed * 2.4 + node.phase);
       const ringRadius = node.radius + 4 + 3 * Math.sin(elapsed * 2.4 + node.phase);
       ctx.globalAlpha = pulse;
@@ -3126,23 +3676,53 @@ const CanvasRenderer = {
     ctx.restore();
 
     ctx.save();
-    for (let i = 0; i < ALL_PATHWAY_SEGMENTS.length; i++) {
-      const seg = ALL_PATHWAY_SEGMENTS[i];
-      const t = ((elapsed * 0.28 + i * 0.17) % 1 + 1) % 1;
+    for (let i = 0; i < bp.allSegments.length; i++) {
+      const seg = bp.allSegments[i];
+      const t = ((elapsed * (isCrystal ? 0.36 : 0.28) + i * 0.17) % 1 + 1) % 1;
       const pt = getCubicBezierPoint(seg, t);
       const isCyan = seg.tone === "cyan";
+      const isCrystalLane = seg.tone === "crystal";
 
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
-      ctx.fillStyle = isCyan ? "rgba(34, 211, 238, 0.24)" : "rgba(74, 222, 128, 0.24)";
+      ctx.fillStyle = isCrystalLane
+        ? "rgba(129, 140, 248, 0.28)"
+        : isCyan
+          ? "rgba(34, 211, 238, 0.24)"
+          : "rgba(74, 222, 128, 0.24)";
       ctx.fill();
 
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
-      ctx.fillStyle = isCyan ? PALETTE.cyanBright : PALETTE.particleGreen;
+      ctx.fillStyle = isCrystalLane
+        ? "#c7d2fe"
+        : isCyan
+          ? PALETTE.cyanBright
+          : PALETTE.particleGreen;
       ctx.fill();
     }
     ctx.restore();
+
+    // Prism glints twinkling over crystal formations in Sector 02+
+    if (isCrystal && bp.crystalClusters) {
+      ctx.save();
+      for (let i = 0; i < bp.crystalClusters.length; i++) {
+        const cl = bp.crystalClusters[i];
+        const glint = 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(elapsed * 2.8 + i * 1.3)), 4);
+        const gx = cl.x + Math.sin(i * 2.1) * 10;
+        const gy = cl.y - 42 * cl.scale;
+        ctx.globalAlpha = glint;
+        ctx.strokeStyle = "#e0f2fe";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(gx - 5, gy);
+        ctx.lineTo(gx + 5, gy);
+        ctx.moveTo(gx, gy - 5);
+        ctx.lineTo(gx, gy + 5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     ctx.save();
     for (const p of state.environment.particles) {
@@ -3153,27 +3733,27 @@ const CanvasRenderer = {
       ctx.globalAlpha = twinkle * 0.45;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius * 3.6, 0, Math.PI * 2);
-      ctx.fillStyle = p.haloColor;
+      ctx.fillStyle = isCrystal ? "rgba(129, 140, 248, 0.22)" : p.haloColor;
       ctx.fill();
 
       ctx.globalAlpha = twinkle;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-      ctx.fillStyle = p.color;
+      ctx.fillStyle = isCrystal && p.radius > 1.8 ? "#c7d2fe" : p.color;
       ctx.fill();
     }
     ctx.restore();
   },
 
   /**
-   * Renders glowing fungal crystal & spore-pod obstacles on the hyphae pathways.
+   * Renders glowing fungal crystal, spore-pod, and moving crystal sentinel obstacles.
    */
   renderObstacles(state) {
     const ctx = this.ctx;
     const elapsed = state.loop.totalElapsed;
 
     for (const obs of state.entities.obstacles) {
-      const { x, y, radius, kind, hitFlash, wobble, phase } = obs;
+      const { x, y, radius, kind, isMoving, hitFlash, wobble, phase } = obs;
       const pulse = 0.78 + 0.22 * Math.sin(elapsed * 2.4 + phase);
       const jitterX = wobble > 0.01 ? Math.sin(elapsed * 45 + phase) * wobble * 2.4 : 0;
 
@@ -3181,9 +3761,12 @@ const CanvasRenderer = {
       ctx.translate(x + jitterX, y);
 
       // Ground glow pool (shifts toward amber on impact)
-      const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 2.2);
+      const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 2.4);
       if (hitFlash > 0.05) {
-        aura.addColorStop(0, `rgba(251, 191, 36, ${0.42 * hitFlash})`);
+        aura.addColorStop(0, `rgba(251, 191, 36, ${0.45 * hitFlash})`);
+      } else if (kind === "crystal-drone") {
+        aura.addColorStop(0, `rgba(129, 140, 248, ${0.34 * pulse})`);
+        aura.addColorStop(0.6, `rgba(34, 211, 238, ${0.18 * pulse})`);
       } else {
         aura.addColorStop(
           0,
@@ -3195,16 +3778,47 @@ const CanvasRenderer = {
       aura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, 0, radius * 2.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, radius * 2.4, 0, Math.PI * 2);
       ctx.fill();
 
-      // Dark earthen base pad
-      ctx.fillStyle = PALETTE.earthDark;
+      // Dark earthen/basalt base pad
+      ctx.fillStyle = kind === "crystal-drone" ? "#081226" : PALETTE.earthDark;
       ctx.beginPath();
       ctx.ellipse(0, radius * 0.45, radius * 1.05, radius * 0.48, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      if (kind === "crystal") {
+      if (kind === "crystal-drone") {
+        // Orbiting sentry warning ring for moving obstacle visibility
+        ctx.save();
+        ctx.rotate(elapsed * (isMoving ? 2.4 : 1.0) + phase);
+        ctx.strokeStyle = hitFlash > 0.15 ? PALETTE.collisionCoral : "#818cf8";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 3.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Spinning faceted prism crystal core
+        ctx.save();
+        ctx.rotate(Math.sin(elapsed * 2 + phase) * 0.22);
+        const coreGrad = ctx.createLinearGradient(-radius, -radius, radius, radius);
+        coreGrad.addColorStop(0, "#e0f2fe");
+        coreGrad.addColorStop(0.45, hitFlash > 0.15 ? PALETTE.collisionCoral : "#38bdf8");
+        coreGrad.addColorStop(1, "#4f46e5");
+        ctx.fillStyle = coreGrad;
+        ctx.strokeStyle = hitFlash > 0.15 ? "#fecdd3" : "#a5f3fc";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -radius * 1.25);
+        ctx.lineTo(radius * 0.95, 0);
+        ctx.lineTo(0, radius * 1.15);
+        ctx.lineTo(-radius * 0.95, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else if (kind === "crystal") {
         // Faceted glowing cyan/amber fungal crystal cluster
         const primary = hitFlash > 0.15 ? PALETTE.collisionAmber : PALETTE.cyanBright;
         ctx.fillStyle = hitFlash > 0.15 ? "rgba(251, 191, 36, 0.75)" : "rgba(14, 116, 144, 0.85)";
@@ -3273,8 +3887,9 @@ const CanvasRenderer = {
     const ctx = this.ctx;
     const elapsed = state.loop.totalElapsed;
 
-    // 1. Dead-End Cap Warning Signs at DA, DB, DC
-    for (const node of DEAD_END_NODES) {
+    const bp = getBlueprintForLevel(state.currentLevel);
+    // 1. Dead-End Cap Warning Signs
+    for (const node of bp.deadEndNodes) {
       const pulse = 0.55 + 0.45 * Math.sin(elapsed * 3.6 + node.phase);
       ctx.save();
       if (state.currentState === GAME_STATES.PLAY) {
@@ -4128,13 +4743,21 @@ const CanvasRenderer = {
         let alpha = 0.78;
 
         if (isOpen) {
-          label = closingWarning
-            ? `CLOSING ${openTimer.toFixed(1)}s`
-            : `OPEN • ${openTimer.toFixed(1)}s`;
-          badgeW = 84;
-          strokeCol = closingWarning ? PALETTE.collisionAmber : PALETTE.particleGreen;
-          fillCol = closingWarning ? "rgba(66, 40, 8, 0.92)" : "rgba(6, 46, 38, 0.92)";
-          textCol = closingWarning ? "#fde68a" : "#bbf7d0";
+          if (gate.timedChallenge && gate.timedWindowRemaining > 0) {
+            label = `RUSH ${gate.timedWindowRemaining.toFixed(1)}s • +175`;
+            badgeW = 104;
+            strokeCol = closingWarning ? PALETTE.collisionAmber : PALETTE.cyanBright;
+            fillCol = "rgba(8, 42, 64, 0.94)";
+            textCol = "#a5f3fc";
+          } else {
+            label = closingWarning
+              ? `CLOSING ${openTimer.toFixed(1)}s`
+              : `OPEN • ${openTimer.toFixed(1)}s`;
+            badgeW = 84;
+            strokeCol = closingWarning ? PALETTE.collisionAmber : PALETTE.particleGreen;
+            fillCol = closingWarning ? "rgba(66, 40, 8, 0.92)" : "rgba(6, 46, 38, 0.92)";
+            textCol = closingWarning ? "#fde68a" : "#bbf7d0";
+          }
           alpha = 1;
         } else if (rejectFlash > 0.15) {
           label = "LOCKED • MISMATCH";
@@ -4760,9 +5383,10 @@ const GameEngine = {
   },
 
   resetVesselAlignments(level = this.getCurrentLevel()) {
+    const bp = getBlueprintForLevel(level.id);
     let matchedCount = 0;
     for (const vessel of gameState.entities.clepsydraVessels) {
-      const cfg = VESSEL_LAYOUTS.find((item) => item.id === vessel.id);
+      const cfg = bp.vesselLayouts.find((item) => item.id === vessel.id);
       const initialFill = cfg ? cfg.initialFill : 0.4;
       vessel.tolerance = level.matchTolerance;
       vessel.fillLevel = initialFill;
@@ -4826,7 +5450,9 @@ const GameEngine = {
   applyLevelObstacleProfile(level = this.getCurrentLevel()) {
     const rad = level.obstacleRadius || 7;
     for (const obs of gameState.entities.obstacles) {
-      obs.radius = rad;
+      if (!obs.isMoving) {
+        obs.radius = rad;
+      }
     }
   },
 
@@ -5067,6 +5693,12 @@ const GameEngine = {
     gate.openReason = reason;
     gate.openDuration = finalDur;
     gate.openTimer = Math.max(gate.openTimer, finalDur);
+    if (gate.timedChallenge) {
+      gate.timedWindowRemaining = Math.min(
+        gate.openTimer,
+        gate.timedWindowDuration || 4.2
+      );
+    }
     gate.closingWarning = false;
     gate.rejectFlash = 0;
     gate.pulseFlash = 1;
@@ -5074,7 +5706,12 @@ const GameEngine = {
     if (!wasOpen) {
       gate.passAwarded = false;
       if (gameState.currentState === GAME_STATES.PLAY) {
-        this.spawnClickBurst(gate.x, gate.y - 12, "GATE UNLOCKED!", PALETTE.particleGreen);
+        this.spawnClickBurst(
+          gate.x,
+          gate.y - 12,
+          gate.timedChallenge ? "TIMED GATE OPEN!" : "GATE UNLOCKED!",
+          PALETTE.particleGreen
+        );
       }
     }
     return true;
@@ -5090,13 +5727,19 @@ const GameEngine = {
     gate.isOpen = false;
     gate.isUnlocked = Boolean(vessel && (vessel.isAligned || this.compareVesselWaterLevel(vessel).matched));
     gate.openTimer = 0;
+    gate.timedWindowRemaining = 0;
     gate.closingWarning = false;
     gate.openReason = "locked";
     gate.passAwarded = false;
     gate.pulseFlash = 0.7;
 
     if (wasOpen && !silent && gameState.currentState === GAME_STATES.PLAY) {
-      this.spawnClickBurst(gate.x, gate.y - 12, "GATE CLOSED", PALETTE.collisionAmber);
+      this.spawnClickBurst(
+        gate.x,
+        gate.y - 12,
+        gate.timedChallenge ? "TIMED GATE CLOSED" : "GATE CLOSED",
+        PALETTE.collisionAmber
+      );
     }
   },
 
@@ -5148,6 +5791,8 @@ const GameEngine = {
 
   resetRunState() {
     const level = this.getCurrentLevel();
+    activeBlueprintLevelId = level.id;
+    const bp = getBlueprintForLevel(level.id);
     gameState.score = 0;
     gameState.timer.duration = level.baseDuration;
     gameState.timer.remaining = level.baseDuration;
@@ -5159,12 +5804,51 @@ const GameEngine = {
     gameState.dripTiming.effectiveInterval = this.getEffectiveDripInterval();
     gameState.dripTiming.inWindow = false;
     gameState.entities.circuitResetTimer = 0;
+
+    gameState.environment.biome = bp.theme;
+    for (const pulse of gameState.environment.transferPulses) {
+      pulse.active = false;
+    }
+    for (const burst of gameState.environment.clickBursts) {
+      burst.active = false;
+    }
+
+    // Rebuild entity layouts only when entering a different blueprint; reuse in-place on same-level reset
+    if (gameState.entities.activeBlueprintId !== bp.id) {
+      gameState.environment.siphons = createSiphonState(bp);
+      const sectorVessels = createClepsydraVessels(bp);
+      gameState.entities.track = {
+        nodes: bp.nodes,
+        mainSegments: bp.mainSegments,
+        branchSegments: bp.branchSegments,
+        deadEndNodes: bp.deadEndNodes,
+        deadEndSegments: bp.deadEndSegments,
+        network: bp.network,
+        corridors: bp.corridors,
+      };
+      gameState.entities.clepsydraVessels = sectorVessels;
+      gameState.entities.gates = createClepsydraGates(bp);
+      gameState.entities.barriers = createColorCodedBarriers(bp);
+      gameState.entities.obstacles = createObstacles(sectorVessels, bp);
+      gameState.entities.dormantSpores = createDormantSporeObstacles(bp);
+      gameState.entities.activeBlueprintId = bp.id;
+    } else {
+      const freshObstacles = createObstacles(gameState.entities.clepsydraVessels, bp);
+      for (let i = 0; i < gameState.entities.obstacles.length; i++) {
+        Object.assign(gameState.entities.obstacles[i], freshObstacles[i]);
+      }
+    }
+
     this.resetRunProgress();
     this.resetTutorialState(level);
     this.resetVesselAlignments(level);
     this.resetDormantSpores(level);
 
-    gameState.entities.player = createFungalExplorer();
+    gameState.entities.player = createFungalExplorer(bp);
+
+    if (CanvasRenderer.ctx) {
+      CanvasRenderer.getBackgroundBuffer(level.id);
+    }
 
     this.syncUiState();
   },
@@ -5176,6 +5860,7 @@ const GameEngine = {
     rp.beatAlignHits = 0;
     rp.rhythmMasterAwarded = false;
     rp.gatesTraversed = 0;
+    rp.timedGatesCleared = 0;
     rp.outcome = null;
     rp.timeBonus = 0;
     rp.completionBonus = 0;
@@ -5319,6 +6004,7 @@ const GameEngine = {
       gameState.progression.lockNotice = "";
       gameState.progression.lockNoticeTimer = 0;
       gameState.currentLevel = nextId;
+      activeBlueprintLevelId = nextId;
       this.setState(GAME_STATES.PLAY, false);
       return true;
     }
@@ -5329,6 +6015,7 @@ const GameEngine = {
       gameState.progression.lockNotice = "";
       gameState.progression.lockNoticeTimer = 0;
       gameState.currentLevel = 1;
+      activeBlueprintLevelId = 1;
       this.setState(GAME_STATES.PLAY, false);
       return true;
     }
@@ -5421,6 +6108,7 @@ const GameEngine = {
     gameState.progression.lockNotice = "";
     gameState.progression.lockNoticeTimer = 0;
     gameState.currentLevel = validLevel.id;
+    activeBlueprintLevelId = validLevel.id;
     this.resetRunState();
     return true;
   },
@@ -6421,6 +7109,9 @@ const GameEngine = {
 
       if (gate.isOpen) {
         gate.openTimer = Math.max(0, gate.openTimer - deltaTime);
+        if (gate.timedChallenge && gate.timedWindowRemaining > 0) {
+          gate.timedWindowRemaining = Math.max(0, gate.timedWindowRemaining - deltaTime);
+        }
         gate.closingWarning = gate.openTimer <= 2.2;
         if (gate.openTimer <= 0) {
           this.closeGate(gate, false);
@@ -6432,7 +7123,7 @@ const GameEngine = {
       const targetOpen = gate.isOpen ? 1 : 0;
       gate.openProgress += (targetOpen - gate.openProgress) * (1 - Math.exp(-8.5 * deltaTime));
 
-      // Detect clean traversal through an open gate for racing passage reward
+      // Detect clean traversal through an open gate for racing / timed gate reward
       if (isPlaying && player && gate.isOpen && gate.openProgress >= 0.45) {
         const dx = player.x - gate.x;
         const dy = player.y - gate.y;
@@ -6443,9 +7134,22 @@ const GameEngine = {
             gate.passAwarded = true;
             gate.passCount += 1;
             gameState.runProgress.gatesTraversed += 1;
-            player.boostTimer = 1.25;
-            this.addScore(100);
-            this.spawnClickBurst(gate.x, gate.y - 16, "GATE PASS +100", PALETTE.cyanBright);
+            const timedHit = Boolean(gate.timedChallenge && gate.timedWindowRemaining > 0);
+            if (timedHit) {
+              gameState.runProgress.timedGatesCleared += 1;
+              player.boostTimer = 1.6;
+              this.addScore(175);
+              this.spawnClickBurst(gate.x, gate.y - 16, "TIMED GATE +175", PALETTE.cyanBright);
+              this.setMatchFeedback(
+                "success",
+                `✦ ${gate.label} TIMED CHALLENGE CLEARED (+175)!`,
+                2.2
+              );
+            } else {
+              player.boostTimer = 1.25;
+              this.addScore(100);
+              this.spawnClickBurst(gate.x, gate.y - 16, "GATE PASS +100", PALETTE.cyanBright);
+            }
           }
           gate.playerInside = true;
         } else if (forwardDist > 16) {
@@ -6464,9 +7168,12 @@ const GameEngine = {
    * cyan traversal bonuses, and visual glow pulses.
    */
   updateBarriers(deltaTime) {
+    const level = this.getCurrentLevel();
     const player = gameState.entities.player;
     const isPlaying = gameState.currentState === GAME_STATES.PLAY;
-    const cycleRateScale = 0.8 + (gameState.dripTiming.rateScale || 1) * 0.2;
+    const cycleRateScale =
+      (0.8 + (gameState.dripTiming.rateScale || 1) * 0.2) *
+      (level.barrierCycleScale || 1.0);
     let activeCount = 0;
 
     for (const barrier of gameState.entities.barriers) {
@@ -6533,10 +7240,11 @@ const GameEngine = {
   },
 
   resetDormantSpores(level = this.getCurrentLevel()) {
+    const bp = getBlueprintForLevel(level.id);
     const cycleScale = level.isTutorial ? 1.0 : 0.78;
     for (let i = 0; i < gameState.entities.dormantSpores.length; i++) {
       const sp = gameState.entities.dormantSpores[i];
-      const spec = DORMANT_SPORE_SPECS[i];
+      const spec = bp.dormantSporeSpecs[i];
       const initialPhase = spec ? spec.initialPhase : "dormant";
       const dur = DORMANT_SPORE_CYCLE_CONFIG[initialPhase].duration * cycleScale;
       sp.cycleState = initialPhase;
@@ -6559,6 +7267,7 @@ const GameEngine = {
    */
   updateObstaclesAndSparks(deltaTime) {
     const level = this.getCurrentLevel();
+    const bp = getBlueprintForLevel(level.id);
     const player = gameState.entities.player;
     const isPlaying = gameState.currentState === GAME_STATES.PLAY;
     const cycleScale = level.isTutorial ? 1.0 : 0.78;
@@ -6567,6 +7276,39 @@ const GameEngine = {
       obs.hitFlash = Math.max(0, obs.hitFlash - deltaTime * 2.4);
       obs.wobble = Math.max(0, obs.wobble - deltaTime * 2.8);
       obs.cooldown = Math.max(0, obs.cooldown - deltaTime);
+
+      if (obs.isMoving && obs.segmentId) {
+        const segEntry = bp.network.segmentMap[obs.segmentId];
+        if (segEntry) {
+          const prevX = obs.x;
+          const prevY = obs.y;
+          obs.t += obs.dirT * obs.speedT * deltaTime;
+          if (obs.t >= obs.tMax) {
+            obs.t = obs.tMax;
+            obs.dirT = -1;
+          } else if (obs.t <= obs.tMin) {
+            obs.t = obs.tMin;
+            obs.dirT = 1;
+          }
+
+          const dist = segEntry.lut.totalLength * obs.t;
+          const sample = sampleSegmentLut(segEntry.lut, dist);
+          const perpX = -Math.sin(sample.angle);
+          const perpY = Math.cos(sample.angle);
+          const sway =
+            obs.lateralOffset +
+            Math.sin(gameState.loop.totalElapsed * obs.lateralFreq + obs.phase) * obs.lateralAmp;
+
+          const nextX = sample.x + perpX * sway;
+          const nextY = sample.y + perpY * sway;
+          if (deltaTime > 0.0001) {
+            obs.vx = (nextX - prevX) / deltaTime;
+            obs.vy = (nextY - prevY) / deltaTime;
+          }
+          obs.x = nextX;
+          obs.y = nextY;
+        }
+      }
     }
 
     for (const sp of gameState.entities.dormantSpores) {
@@ -6598,7 +7340,7 @@ const GameEngine = {
 
     if (isPlaying && player) {
       let inDeadEnd = false;
-      for (const zone of DEAD_END_ZONES) {
+      for (const zone of bp.deadEndZones) {
         if (
           Math.hypot(player.x - zone.midX, player.y - zone.midY) <= zone.radius ||
           Math.hypot(player.x - zone.tipX, player.y - zone.tipY) <= zone.radius
@@ -6679,15 +7421,21 @@ const GameEngine = {
 
       const obsBounce = this.getCurrentLevel().obstacleBounce || 0.45;
       for (let pass = 0; pass < 2; pass++) {
-        // 1. Player vs. Pathway Obstacles
+        // 1. Player vs. Pathway & Moving Obstacles
         for (const obs of gameState.entities.obstacles) {
-          const res = this.resolveCircleCollision(player, obs.x, obs.y, obs.radius, obsBounce);
+          const res = this.resolveCircleCollision(
+            player,
+            obs.x,
+            obs.y,
+            obs.radius,
+            obs.isMoving ? obsBounce + 0.08 : obsBounce
+          );
           if (res.collided) {
             player.collisionFlash = 1;
             obs.hitFlash = 1;
             obs.wobble = 1;
             if (obs.cooldown <= 0) {
-              obs.cooldown = 0.25;
+              obs.cooldown = obs.isMoving ? 0.65 : 0.25;
               player.collisionCount += 1;
               this.spawnCollisionSparks(
                 res.contactX,
@@ -6695,8 +7443,13 @@ const GameEngine = {
                 res.nx,
                 res.ny,
                 7,
-                PALETTE.collisionAmber
+                obs.isMoving ? PALETTE.collisionCoral : PALETTE.collisionAmber
               );
+              if (obs.isMoving) {
+                player.boostTimer = 0;
+                this.addScore(-10);
+                this.spawnClickBurst(obs.x, obs.y - 12, "CRYSTAL DRONE -10", PALETTE.collisionCoral);
+              }
             }
           }
         }
@@ -6899,7 +7652,9 @@ const GameEngine = {
       }
     } else {
       // Gentle showcase patrol on Menu / Level Select / Instructions screens
-      const segEntry = TRACK_NETWORK.segmentMap[player.segmentId];
+      const bp = getActiveBlueprint();
+      const tour = bp.explorerTour || EXPLORER_TOUR;
+      const segEntry = bp.network.segmentMap[player.segmentId];
       if (!segEntry) return;
 
       let desiredSpeed = 0;
@@ -6907,7 +7662,7 @@ const GameEngine = {
         player.pauseTimer = Math.max(0, player.pauseTimer - deltaTime);
         desiredSpeed = 0;
       } else {
-        const tourStep = EXPLORER_TOUR[player.tourIndex];
+        const tourStep = tour[player.tourIndex % tour.length];
         player.segmentId = tourStep.segmentId;
         player.dir = tourStep.dir;
 
@@ -6927,7 +7682,7 @@ const GameEngine = {
         player.speed = 0;
       }
 
-      const activeSeg = TRACK_NETWORK.segmentMap[player.segmentId];
+      const activeSeg = bp.network.segmentMap[player.segmentId];
       player.dist += player.dir * player.speed * deltaTime;
 
       if (
@@ -6935,10 +7690,10 @@ const GameEngine = {
         ((player.dir === 1 && player.dist >= activeSeg.lut.totalLength) ||
           (player.dir === -1 && player.dist <= 0))
       ) {
-        const finishedStep = EXPLORER_TOUR[player.tourIndex];
-        player.tourIndex = (player.tourIndex + 1) % EXPLORER_TOUR.length;
-        const nextStep = EXPLORER_TOUR[player.tourIndex];
-        const nextSeg = TRACK_NETWORK.segmentMap[nextStep.segmentId];
+        const finishedStep = tour[player.tourIndex % tour.length];
+        player.tourIndex = (player.tourIndex + 1) % tour.length;
+        const nextStep = tour[player.tourIndex];
+        const nextSeg = bp.network.segmentMap[nextStep.segmentId];
 
         player.segmentId = nextStep.segmentId;
         player.dir = nextStep.dir;
@@ -6949,7 +7704,7 @@ const GameEngine = {
         }
       }
 
-      const finalSeg = TRACK_NETWORK.segmentMap[player.segmentId];
+      const finalSeg = bp.network.segmentMap[player.segmentId];
       const sample = sampleSegmentLut(finalSeg.lut, player.dist);
       const clamped = clampToCanvas(sample.x, sample.y);
       player.x = clamped.x;
@@ -7360,7 +8115,7 @@ function findSiphonAtPoint(point) {
 function findNodeAtPoint(point) {
   if (!point) return null;
   return (
-    NETWORK_NODES.find(
+    getActiveBlueprint().nodes.find(
       (n) => n.radius > 0 && Math.hypot(point.x - n.x, point.y - n.y) <= n.radius + 8
     ) || null
   );

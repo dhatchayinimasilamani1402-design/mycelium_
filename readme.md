@@ -1,6 +1,6 @@
 # Hyphae Network Clepsydra
 
-**Phase 24 — Level 1 Completion & Progression**
+**Phase 25 — Level 2: Crystal Siphon Raceway**
 
 A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal grove.
 
@@ -8,7 +8,7 @@ A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal g
 
 - `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, Track View dock (`LEVEL`, `ALIGNED`, `SCORE`, `TIMER`, `DRIP TIMING`, `Restart`), menu/selection/instruction screens, and the Victory / Progression summary screen (`Continue to Level 2`).
 - `style.css` — Dark green, brown, and cyan subterranean fungal theme with glowing borders, smooth button hover animations, locked-sector styling, victory animations, and responsive `1000:600` layout scaling.
-- `main.js` — `GameEngine` and `CanvasRenderer` running the complete playable loop: underground fungal grove, hyphae pathways & dormant spore dead-end spurs, cycling spore obstacle animations with warning telegraphs, water-drip timing challenges, clepsydra vessel level matching & alignment, timed gate unlocking, color-coded barriers, Finish Portal completion detection, celebratory victory animation, final score tracking, and strict Level 2 unlock progression.
+- `main.js` — `GameEngine` and `CanvasRenderer` running both Sector 01 (`Spore Hollow` tutorial grove) and Sector 02 (`Crystal Siphon Raceway`): modular level blueprints, glowing crystal underground cavern backdrop & spires, twin-crest racing pathways, 3 interactive water siphons, timed gate challenges (`+175` fast-pass bonus), patrolling moving crystal obstacles, cycling barriers & dormant spore dead-ends, Finish Portal completion detection, celebratory victory animation, and progression unlocking.
 - `readme.md` — Project overview, structure, and status.
 
 ## Running Locally
@@ -35,3 +35,4 @@ npx serve .
 - [x] Full playable Level 1 gameplay loop: live countdown timer, water drip beat challenges (`+100` rhythm bonus), Finish Gate completion condition (`+250` clear + time bonus), timeout handling, and Play Again / Next Sector progression
 - [x] Level 1 dead-end spurs (`DE1`–`DE3`), cycling dormant spore obstacles (`dormant -> warning -> blooming`), amber/coral warning telegraphs & proximity alerts, and beginner-friendly player collision separation
 - [x] Level 1 completion & progression: victory shockwave & spore burst animation, Final Score & Best Score display, strict Level 2 unlock only upon Level 1 completion, and `Continue to Level 2` progression button
+- [x] Level 2 (`Crystal Siphon Raceway`): glowing crystal underground cavern environment, new twin-crest racing pathways (`R1`–`R6`, `X1`–`X5`), 3 clickable crystal water siphons, timed gate challenges (`+175` rush bonus), moving crystal drone obstacles, adept-tier difficulty scaling, and full playable victory unlocking Sector 03
