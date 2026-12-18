@@ -1,11 +1,12 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 20: Color-Coded Barrier System
- * Implements red, amber, and cyan bioluminescent energy barriers across inner
- * branching hyphae pathways with automatic color cycling, timed barrier
- * activation, solid/passable player collision & bonus responses, multi-layer
- * visual glowing effects, and full integration with drips, vessels, and gates.
+ * Hyphae Network Clepsydra — Phase 21: Level 1 Tutorial Environment
+ * Configures Sector 01 ("Spore Hollow") as a beginner-friendly, visually lush
+ * tutorial fungal grove featuring illuminated outer hyphae route chevrons,
+ * labeled West & East water siphon stations, gentle forgiving clepsydra vessels,
+ * easy pathway obstacles & generous unlocked gate windows, and a 4-step interactive
+ * tutorial guide walking players through movement, siphons, alignment, and gates.
  */
 
 const GAME_CONFIG = {
@@ -87,13 +88,16 @@ const LEVELS = [
     id: 1,
     code: "SECTOR 01",
     name: "Spore Hollow",
-    difficulty: "Initiate",
-    clepsydraFlow: "Calm Flow",
-    baseDuration: 60,
-    ambientTint: "rgba(52, 211, 153, 0.05)",
-    siphonSpeed: 0.22,
-    vesselFillRate: 0.1,
-    matchTolerance: 0.06,
+    isTutorial: true,
+    difficulty: "Tutorial",
+    clepsydraFlow: "Gentle Flow",
+    baseDuration: 75,
+    ambientTint: "rgba(52, 211, 153, 0.06)",
+    siphonSpeed: 0.2,
+    vesselFillRate: 0.08,
+    matchTolerance: 0.08,
+    obstacleRadius: 6,
+    obstacleBounce: 0.28,
   },
   {
     id: 2,
@@ -1305,7 +1309,7 @@ function createGroveParticles(count) {
 const initialVessels = createClepsydraVessels();
 
 const gameState = {
-  phase: "color-coded-barriers",
+  phase: "level-1-tutorial",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -1333,6 +1337,17 @@ const gameState = {
     status: "idle", // "idle" | "success" | "failure"
     message: "",
     timer: 0,
+  },
+  tutorial: {
+    active: true,
+    stepIndex: 0,
+    moved: false,
+    siphoned: false,
+    aligned: false,
+    gatePassed: false,
+    completed: false,
+    rewardClaimed: false,
+    completeBannerTimer: 0,
   },
   environment: {
     biome: "underground-fungal-grove",
@@ -4027,6 +4042,154 @@ const CanvasRenderer = {
     }
   },
 
+  /**
+   * Renders beginner-friendly Level 1 tutorial visual aids: glowing outer circuit
+   * direction chevrons, labeled Siphon Stations, objective beacons, and the
+   * 4-step Tutorial Guide Pill above the bottom Track Dock.
+   */
+  renderTutorialEnvironment(state) {
+    const level = GameEngine.getCurrentLevel();
+    if (!level.isTutorial || state.currentState !== GAME_STATES.PLAY) return;
+
+    const ctx = this.ctx;
+    const elapsed = state.loop.totalElapsed;
+    const tut = state.tutorial;
+
+    ctx.save();
+
+    // 1. Gentle glowing route direction chevrons along the outer tutorial hyphae circuit
+    for (let sIdx = 0; sIdx < MAIN_CIRCUIT_SEGMENTS.length; sIdx++) {
+      const segEntry = TRACK_NETWORK.segmentMap[MAIN_CIRCUIT_SEGMENTS[sIdx].id];
+      if (!segEntry) continue;
+      for (const u of [0.22, 0.78]) {
+        const sample = sampleSegmentLut(segEntry.lut, segEntry.lut.totalLength * u);
+        const pulse = 0.22 + 0.25 * (0.5 + 0.5 * Math.sin(elapsed * 3.2 - sIdx - u * 4));
+        ctx.save();
+        ctx.translate(sample.x, sample.y);
+        ctx.rotate(sample.angle);
+        ctx.globalAlpha = pulse;
+        ctx.strokeStyle = PALETTE.glowGreen;
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(-4, -4);
+        ctx.lineTo(3, 0);
+        ctx.lineTo(-4, 4);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 2. Clear glowing Siphon Station signposts flanking West & East stations
+    for (const siphon of state.environment.siphons) {
+      const { joint, basin, label } = siphon.config;
+      const sx = joint.x < 500 ? joint.x + 12 : joint.x - 12;
+      const sy = basin.y + basin.height + 14;
+      ctx.save();
+      ctx.globalAlpha = 0.86;
+      this.traceRoundedRect(ctx, sx - 42, sy - 7, 84, 14, 4);
+      ctx.fillStyle = "rgba(6, 26, 38, 0.86)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "700 8.5px 'Cascadia Mono', 'Consolas', monospace";
+      ctx.fillStyle = PALETTE.waterMist;
+      ctx.fillText(label, sx, sy + 0.5);
+      ctx.restore();
+    }
+
+    // 3. Pulsing objective beacon ring highlighting the active tutorial target
+    let beacon = null;
+    if (!tut.completed) {
+      if (tut.stepIndex === 0 && state.entities.player) {
+        beacon = { x: state.entities.player.x, y: state.entities.player.y - 6, r: 24, color: PALETTE.particleGreen };
+      } else if (tut.stepIndex === 1 && state.environment.siphons[0]) {
+        const s0 = state.environment.siphons[0].config;
+        beacon = { x: s0.joint.x, y: s0.joint.y, r: 24, color: PALETTE.waterSky };
+      } else if (tut.stepIndex === 2) {
+        const readyV =
+          state.entities.clepsydraVessels.find((v) => !v.isAligned && v.isMatched) ||
+          state.entities.clepsydraVessels.find((v) => !v.isAligned);
+        if (readyV) {
+          beacon = { x: readyV.x, y: readyV.y, r: 34, color: PALETTE.cyanBright };
+        }
+      } else if (tut.stepIndex === 3) {
+        const openG =
+          state.entities.gates.find((g) => g.isOpen) ||
+          state.entities.gates[0];
+        if (openG) {
+          beacon = { x: openG.x, y: openG.y, r: 26, color: PALETTE.particleGreen };
+        }
+      }
+    }
+
+    if (beacon) {
+      const wave = (elapsed * 1.4) % 1;
+      ctx.save();
+      ctx.globalAlpha = (1 - wave) * 0.85;
+      ctx.strokeStyle = beacon.color;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(beacon.x, beacon.y, beacon.r + wave * 12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. Compact Tutorial Step Pill positioned cleanly between bottom track and HUD dock
+    const showComplete = tut.completed && tut.completeBannerTimer > 0;
+    if (!tut.completed || showComplete) {
+      const prompts = [
+        "STEP 1/4: Move the explorer along the glowing hyphae using WASD or Arrow keys",
+        "STEP 2/4: Click a glowing WEST / EAST SIPHON station to surge water to vessels",
+        "STEP 3/4: Match water to the Target Band, then Click Vessel or press SPACE to Align",
+        "STEP 4/4: Ride through an Unlocked Green Gate (or Cyan Barrier) to finish Tutorial",
+      ];
+      const msg = showComplete
+        ? "TUTORIAL COMPLETE (+150) — Keep aligning all 4 Clepsydra Vessels!"
+        : prompts[Math.min(3, tut.stepIndex)];
+
+      const boxW = 548;
+      const boxH = 26;
+      const boxX = 500 - boxW * 0.5;
+      const boxY = 468;
+
+      this.traceRoundedRect(ctx, boxX, boxY, boxW, boxH, 13);
+      ctx.fillStyle = showComplete ? "rgba(6, 46, 38, 0.9)" : "rgba(5, 22, 26, 0.88)";
+      ctx.fill();
+      ctx.strokeStyle = showComplete ? PALETTE.particleGreen : PALETTE.cyanBright;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      // Step progress pips on left
+      for (let i = 0; i < 4; i++) {
+        const pipX = boxX + 16 + i * 11;
+        const pipY = boxY + boxH * 0.5;
+        const done = tut.completed || i < tut.stepIndex;
+        const active = !tut.completed && i === tut.stepIndex;
+        ctx.beginPath();
+        ctx.arc(pipX, pipY, active ? 3.6 : 2.8, 0, Math.PI * 2);
+        ctx.fillStyle = done
+          ? PALETTE.particleGreen
+          : active
+            ? PALETTE.cyanBright
+            : "rgba(148, 163, 184, 0.35)";
+        ctx.fill();
+      }
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = "600 10.5px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = showComplete ? "#bbf7d0" : "#e0f2fe";
+      ctx.fillText(msg, boxX + 64, boxY + boxH * 0.5 + 0.5);
+    }
+
+    ctx.restore();
+  },
+
   render(state) {
     if (!this.ctx) return;
     this.clear();
@@ -4040,6 +4203,7 @@ const CanvasRenderer = {
     this.renderPlayer(state);
     this.renderCollisionFeedbackLayer(state);
     this.renderClickFeedbackLayer(state);
+    this.renderTutorialEnvironment(state);
     this.renderEnvironmentLayer(state);
   },
 };
@@ -4217,6 +4381,14 @@ const GameEngine = {
       if (barrier.isActivated) activeCount += 1;
     }
     gameState.entities.activeBarriersCount = activeCount;
+    this.applyLevelObstacleProfile();
+  },
+
+  applyLevelObstacleProfile(level = this.getCurrentLevel()) {
+    const rad = level.obstacleRadius || 7;
+    for (const obs of gameState.entities.obstacles) {
+      obs.radius = rad;
+    }
   },
 
   findBarrierForVessel(vesselId) {
@@ -4233,7 +4405,14 @@ const GameEngine = {
     barrier.colorIndex = Math.max(0, BARRIER_CYCLE_ORDER.indexOf(mode));
     const level = this.getCurrentLevel();
     const sectorScale = Math.max(0.72, 1 - (level.id - 1) * 0.08);
-    const dur = customDuration !== null ? customDuration : spec.duration * sectorScale;
+    const dur =
+      customDuration !== null
+        ? customDuration
+        : mode === "cyan" && level.isTutorial
+          ? 4.6 * sectorScale
+          : mode === "red" && level.isTutorial
+            ? 2.4 * sectorScale
+            : spec.duration * sectorScale;
     barrier.cycleDuration = Number(dur.toFixed(2));
     barrier.cycleTimer = barrier.cycleDuration;
     barrier.shiftFlash = 1;
@@ -4538,11 +4717,81 @@ const GameEngine = {
     gameState.dripTiming.effectiveInterval = this.getEffectiveDripInterval();
     gameState.dripTiming.inWindow = false;
     gameState.entities.circuitResetTimer = 0;
+    this.resetTutorialState(level);
     this.resetVesselAlignments(level);
 
     gameState.entities.player = createFungalExplorer();
 
     this.syncUiState();
+  },
+
+  resetTutorialState(level = this.getCurrentLevel()) {
+    const tut = gameState.tutorial;
+    tut.active = Boolean(level.isTutorial);
+    tut.stepIndex = 0;
+    tut.moved = false;
+    tut.siphoned = false;
+    tut.aligned = false;
+    tut.gatePassed = false;
+    tut.completed = false;
+    tut.rewardClaimed = false;
+    tut.completeBannerTimer = 0;
+  },
+
+  updateTutorialProgress(deltaTime) {
+    const tut = gameState.tutorial;
+    const level = this.getCurrentLevel();
+    tut.active = Boolean(level.isTutorial);
+    if (!tut.active || gameState.currentState !== GAME_STATES.PLAY) return;
+
+    if (tut.completeBannerTimer > 0) {
+      tut.completeBannerTimer = Math.max(0, tut.completeBannerTimer - deltaTime);
+    }
+
+    const player = gameState.entities.player;
+    if (!tut.moved && player) {
+      const startSeg = TRACK_NETWORK.segmentMap.M4;
+      const startPt = sampleSegmentLut(startSeg.lut, 0);
+      if (Math.hypot(player.x - startPt.x, player.y - startPt.y) >= 34 || player.speed > 18) {
+        tut.moved = true;
+      }
+    }
+
+    if (!tut.aligned && gameState.entities.alignedVesselsCount >= 1) {
+      tut.aligned = true;
+    }
+
+    if (!tut.gatePassed) {
+      const anyGatePassed = gameState.entities.gates.some((g) => g.passCount > 0);
+      const anyCyanPassed = gameState.entities.barriers.some((b) => b.passCount > 0);
+      if (anyGatePassed || anyCyanPassed || gameState.entities.alignedVesselsCount === 4) {
+        tut.gatePassed = true;
+      }
+    }
+
+    if (!tut.moved) {
+      tut.stepIndex = 0;
+    } else if (!tut.siphoned) {
+      tut.stepIndex = 1;
+    } else if (!tut.aligned) {
+      tut.stepIndex = 2;
+    } else if (!tut.gatePassed) {
+      tut.stepIndex = 3;
+    } else {
+      tut.stepIndex = 4;
+      if (!tut.completed) {
+        tut.completed = true;
+        tut.completeBannerTimer = 4.5;
+        if (!tut.rewardClaimed) {
+          tut.rewardClaimed = true;
+          this.addScore(150);
+          if (player) {
+            this.spawnClickBurst(player.x, player.y - 16, "TUTORIAL CLEAR +150", PALETTE.particleGreen);
+          }
+          this.setMatchFeedback("success", "✓ TUTORIAL GROVE COMPLETE (+150) — MASTER ALL 4 VESSELS!", 3.2);
+        }
+      }
+    }
   },
 
   setLevel(levelId) {
@@ -4862,6 +5111,10 @@ const GameEngine = {
    */
   triggerSiphonClick(siphon, clickPoint = null) {
     if (!siphon) return;
+
+    if (gameState.tutorial.active) {
+      gameState.tutorial.siphoned = true;
+    }
 
     siphon.pulseBoost = 1;
     siphon.clickGlow = 1;
@@ -5617,10 +5870,11 @@ const GameEngine = {
       let lastPathConstraint = null;
       let hitCanvasEdge = false;
 
+      const obsBounce = this.getCurrentLevel().obstacleBounce || 0.45;
       for (let pass = 0; pass < 2; pass++) {
         // 1. Player vs. Pathway Obstacles
         for (const obs of gameState.entities.obstacles) {
-          const res = this.resolveCircleCollision(player, obs.x, obs.y, obs.radius, 0.45);
+          const res = this.resolveCircleCollision(player, obs.x, obs.y, obs.radius, obsBounce);
           if (res.collided) {
             player.collisionFlash = 1;
             obs.hitFlash = 1;
@@ -5990,6 +6244,7 @@ const GameEngine = {
     this.updateBarriers(deltaTime);
     this.updateObstaclesAndSparks(deltaTime);
     this.updatePlayer(deltaTime);
+    this.updateTutorialProgress(deltaTime);
     this.updateClickFeedback(deltaTime);
 
     if (timer.isTicking) {

@@ -1,6 +1,6 @@
 # Hyphae Network Clepsydra
 
-**Phase 20 — Color-Coded Barrier System**
+**Phase 21 — Level 1 Tutorial Environment**
 
 A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal grove.
 
@@ -8,7 +8,7 @@ A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal g
 
 - `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, Track View dock (`LEVEL`, `ALIGNED`, `SCORE`, `TIMER`, and `DRIP TIMING`), and menu/selection/instruction screens.
 - `style.css` — Dark green, brown, and cyan subterranean fungal theme with glowing borders, smooth button hover animations, and responsive `1000:600` layout scaling.
-- `main.js` — `GameEngine` and `CanvasRenderer` rendering the underground fungal grove, interconnected hyphae pathways, clickable water-drip siphon pipes, interactive cyan/blue clepsydra vessels, collision detection, explorer animations, clepsydra alignment, water drip mechanics, timed pathway gates, and red/amber/cyan color-coded barriers.
+- `main.js` — `GameEngine` and `CanvasRenderer` rendering the underground fungal grove, interconnected hyphae pathways, clickable water-drip siphon stations, interactive cyan/blue clepsydra vessels, easy beginner obstacles & generous Level 1 gates, color-coded barriers, and an interactive 4-step Level 1 Tutorial guide.
 - `readme.md` — Project overview, structure, and status.
 
 ## Running Locally
@@ -31,3 +31,4 @@ npx serve .
 - [x] Animated pathway gates with timed opening on water-level match/alignment, automatic closing countdowns, player traversal/toggle interaction, and open/closed barrier states
 - [x] Strict vessel level matching & gate-unlock validation (`compareVesselWaterLevel`, `isGateUnlockAllowed`) preventing incorrect gate opening with HUD & canvas delta/rejection feedback
 - [x] Color-coded barrier system (`Red`, `Amber`, `Cyan`) across inner branches with timed activation, automatic color cycling, player collision/pass responses, multi-layer glow effects, and drip/vessel synchronization
+- [x] Beginner-friendly Level 1 Tutorial Environment (`Spore Hollow`) featuring gentle flow (`75s`, `0.08` tolerance), easy obstacles (`r=6`, `0.28` bounce), route chevrons, siphon station beacons, and a 4-step interactive tutorial guide (`+150` completion bonus)
