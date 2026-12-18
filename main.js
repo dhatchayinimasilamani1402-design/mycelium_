@@ -1,12 +1,11 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 23: Obstacle & Dormant Spore Dead-Ends
- * Adds dead-end spur pathways off outer circuit junctions, cycling dormant
- * spore obstacles (dormant -> warning -> blooming -> dormant), terminal
- * spore-cap seals, player collision detection with beginner-friendly Level 1
- * knockback, and pulsing amber/coral warning visual effects integrated cleanly
- * into the playable Level 1 tutorial grove.
+ * Hyphae Network Clepsydra — Phase 24: Level 1 Completion & Progression
+ * Implements verified Level 1 completion detection, celebratory victory canvas
+ * animation (radiant shockwaves & spore bursts), highlighted Final Score summary,
+ * strict Level 2 unlock progression (unlocks exclusively after Level 1 victory),
+ * locked sector protection in Level Select, and Continue to Level 2 navigation.
  */
 
 const GAME_CONFIG = {
@@ -1394,11 +1393,24 @@ function createGroveParticles(count) {
 const initialVessels = createClepsydraVessels();
 
 const gameState = {
-  phase: "dead-end-spores",
+  phase: "level-1-progression",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
   highScore: 0,
+  progression: {
+    unlockedLevels: new Set([1]),
+    completedLevels: new Set(),
+    justUnlockedLevel: null,
+    lockNotice: "",
+    lockNoticeTimer: 0,
+  },
+  victoryAnim: {
+    active: false,
+    elapsed: 0,
+    rings: [],
+    spores: [],
+  },
   timer: {
     duration: LEVELS[0].baseDuration,
     remaining: LEVELS[0].baseDuration,
@@ -1507,6 +1519,7 @@ const domRefs = {
   overlay: null,
   screens: {},
   sectorCards: [],
+  levelSelectNotice: null,
   activeSectorBadge: null,
   standbyLevelTitle: null,
   standbyLevelMeta: null,
@@ -1520,11 +1533,16 @@ const domRefs = {
   btnDripFaster: null,
   btnRestartRun: null,
   btnPlayAgain: null,
+  btnPlayAgainText: null,
   btnNextSector: null,
+  btnNextSectorText: null,
+  completePanel: null,
   completeEyebrow: null,
   completeTitle: null,
   completeSubtitle: null,
+  completeUnlockBadge: null,
   completeScoreValue: null,
+  completeHighScoreValue: null,
   completeTimeValue: null,
   completeBeatValue: null,
   completeGatesValue: null,
@@ -4570,6 +4588,44 @@ const CanvasRenderer = {
     ctx.restore();
   },
 
+  /**
+   * Renders celebratory shockwave rings & floating victory spores on Level victory.
+   */
+  renderVictoryAnimation(state) {
+    const va = state.victoryAnim;
+    if (!va || !va.active) return;
+
+    const ctx = this.ctx;
+    ctx.save();
+
+    for (const r of va.rings) {
+      if (r.alpha <= 0.01) continue;
+      ctx.globalAlpha = r.alpha;
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = r.lineWidth;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    for (const s of va.spores) {
+      if (s.alpha <= 0.02) continue;
+      ctx.globalAlpha = s.alpha * 0.35;
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius * 2.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = s.alpha;
+      ctx.fillStyle = "#ecfdf5";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  },
+
   render(state) {
     if (!this.ctx) return;
     this.clear();
@@ -4585,6 +4641,7 @@ const CanvasRenderer = {
     this.renderPlayer(state);
     this.renderCollisionFeedbackLayer(state);
     this.renderClickFeedbackLayer(state);
+    this.renderVictoryAnimation(state);
     this.renderTutorialEnvironment(state);
     this.renderEnvironmentLayer(state);
   },
@@ -5138,6 +5195,88 @@ const GameEngine = {
   },
 
   /**
+   * Level Progression & Unlock System: Level 2 unlocks strictly after completing Level 1.
+   */
+  isLevelUnlocked(levelId) {
+    const num = Number(levelId);
+    return num === 1 || gameState.progression.unlockedLevels.has(num);
+  },
+
+  isLevelCompleted(levelId) {
+    return gameState.progression.completedLevels.has(Number(levelId));
+  },
+
+  unlockNextLevel(clearedLevelId) {
+    const cleared = Number(clearedLevelId);
+    gameState.progression.completedLevels.add(cleared);
+    gameState.progression.justUnlockedLevel = null;
+
+    const nextId = cleared + 1;
+    if (nextId <= LEVELS.length) {
+      const newlyUnlocked = !gameState.progression.unlockedLevels.has(nextId);
+      gameState.progression.unlockedLevels.add(nextId);
+      if (newlyUnlocked) {
+        gameState.progression.justUnlockedLevel = nextId;
+      }
+    }
+  },
+
+  launchVictoryAnimation() {
+    const va = gameState.victoryAnim;
+    va.active = true;
+    va.elapsed = 0;
+    va.rings = [
+      { x: 498, y: 410, radius: 14, maxRadius: 210, speed: 130, alpha: 0.95, lineWidth: 3, color: PALETTE.particleGreen },
+      { x: 498, y: 410, radius: 6, maxRadius: 260, speed: 105, alpha: 0.85, lineWidth: 2.2, color: PALETTE.cyanBright },
+      { x: 495, y: 266, radius: 10, maxRadius: 190, speed: 95, alpha: 0.78, lineWidth: 2, color: "#a7f3d0" },
+    ];
+    va.spores = [];
+    for (let i = 0; i < 28; i++) {
+      const angle = (i / 28) * Math.PI * 2 + (i % 3) * 0.14;
+      const speed = 55 + (i % 5) * 28;
+      const isCyan = i % 2 === 0;
+      va.spores.push({
+        x: 498,
+        y: 410,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 24,
+        radius: 1.8 + (i % 3) * 0.8,
+        alpha: 1,
+        life: 1.8 + (i % 4) * 0.35,
+        maxLife: 1.8 + (i % 4) * 0.35,
+        color: isCyan ? PALETTE.cyanBright : PALETTE.particleGreen,
+      });
+    }
+  },
+
+  updateVictoryAnimation(deltaTime) {
+    const va = gameState.victoryAnim;
+    if (!va || !va.active) return;
+
+    va.elapsed += deltaTime;
+    for (const r of va.rings) {
+      r.radius += r.speed * deltaTime;
+      if (r.radius >= r.maxRadius) {
+        r.radius = 12;
+      }
+      r.alpha = Math.max(0.12, 1 - r.radius / r.maxRadius);
+    }
+
+    for (const s of va.spores) {
+      s.x += s.vx * deltaTime;
+      s.y += s.vy * deltaTime;
+      s.vy += 12 * deltaTime;
+      s.life -= deltaTime;
+      if (s.life <= 0) {
+        s.x = 498;
+        s.y = 410;
+        s.life = s.maxLife;
+      }
+      s.alpha = Math.max(0.15, s.life / s.maxLife);
+    }
+  },
+
+  /**
    * Completes or ends the active sector run cleanly and displays the run summary screen.
    */
   finishLevelRun(outcome = "victory") {
@@ -5153,24 +5292,50 @@ const GameEngine = {
       rp.timeBonus = Math.round(gameState.timer.remaining * 10);
       rp.completionBonus = 250;
       this.addScore(rp.timeBonus + rp.completionBonus);
+      this.unlockNextLevel(level.id);
+      this.launchVictoryAnimation();
       this.spawnClickBurst(498, 396, `${level.code} CLEAR!`, PALETTE.particleGreen);
     } else {
       rp.timeBonus = 0;
       rp.completionBonus = 0;
+      gameState.victoryAnim.active = false;
+      gameState.progression.justUnlockedLevel = null;
     }
 
     this.setState(GAME_STATES.COMPLETE, true);
   },
 
   restartCurrentLevel() {
+    gameState.victoryAnim.active = false;
     this.resetRunState();
     this.setState(GAME_STATES.PLAY, false);
   },
 
   advanceToNextLevel() {
-    const nextId = (gameState.currentLevel % LEVELS.length) + 1;
-    this.setLevel(nextId);
-    this.setState(GAME_STATES.PLAY, false);
+    const nextId = gameState.currentLevel + 1;
+    if (nextId <= LEVELS.length && this.isLevelUnlocked(nextId)) {
+      gameState.victoryAnim.active = false;
+      gameState.progression.justUnlockedLevel = null;
+      gameState.progression.lockNotice = "";
+      gameState.progression.lockNoticeTimer = 0;
+      gameState.currentLevel = nextId;
+      this.setState(GAME_STATES.PLAY, false);
+      return true;
+    }
+    // Keep progression gated if next sector is locked
+    if (nextId > LEVELS.length) {
+      gameState.victoryAnim.active = false;
+      gameState.progression.justUnlockedLevel = null;
+      gameState.progression.lockNotice = "";
+      gameState.progression.lockNoticeTimer = 0;
+      gameState.currentLevel = 1;
+      this.setState(GAME_STATES.PLAY, false);
+      return true;
+    }
+    gameState.progression.lockNotice = `Locked: Complete Sector 0${nextId - 1} to unlock Sector 0${nextId}.`;
+    gameState.progression.lockNoticeTimer = 2.5;
+    this.syncUiState();
+    return false;
   },
 
   resetTutorialState(level = this.getCurrentLevel()) {
@@ -5244,10 +5409,20 @@ const GameEngine = {
 
   setLevel(levelId) {
     const validLevel = LEVELS.find((lvl) => lvl.id === Number(levelId));
-    if (!validLevel) return;
+    if (!validLevel) return false;
 
+    if (!this.isLevelUnlocked(validLevel.id)) {
+      gameState.progression.lockNotice = `🔒 ${validLevel.code} LOCKED — Complete Sector 0${validLevel.id - 1} first!`;
+      gameState.progression.lockNoticeTimer = 2.8;
+      this.syncUiState();
+      return false;
+    }
+
+    gameState.progression.lockNotice = "";
+    gameState.progression.lockNoticeTimer = 0;
     gameState.currentLevel = validLevel.id;
     this.resetRunState();
+    return true;
   },
 
   setState(nextState, moveFocus = true) {
@@ -5259,7 +5434,11 @@ const GameEngine = {
       handleCanvasPointerLeave();
       gameState.input.heldDirections.clear();
       gameState.timer.isTicking = false;
+      if (nextState !== GAME_STATES.COMPLETE) {
+        gameState.victoryAnim.active = false;
+      }
     } else {
+      gameState.victoryAnim.active = false;
       if (prevState === GAME_STATES.COMPLETE || gameState.timer.remaining <= 0) {
         this.resetRunState();
       } else if (prevState === GAME_STATES.MENU) {
@@ -5360,6 +5539,14 @@ const GameEngine = {
     if (gameState.currentState === GAME_STATES.COMPLETE) {
       const rp = gameState.runProgress;
       const isWin = rp.outcome !== "timeout";
+      const nextId = activeLevel.id + 1;
+      const nextLevelObj = LEVELS.find((l) => l.id === nextId) || null;
+      const canContinueNext = Boolean(isWin && nextLevelObj && this.isLevelUnlocked(nextId));
+      const justUnlocked = gameState.progression.justUnlockedLevel;
+
+      if (domRefs.completePanel) {
+        domRefs.completePanel.classList.toggle("is-timeout", !isWin);
+      }
       if (domRefs.completeEyebrow) {
         domRefs.completeEyebrow.textContent = isWin
           ? `${activeLevel.code} COMPLETE`
@@ -5373,12 +5560,43 @@ const GameEngine = {
       if (domRefs.completeSubtitle) {
         domRefs.completeSubtitle.textContent = isWin
           ? `Victory! +${rp.completionBonus} clear bonus and +${rp.timeBonus} time bonus awarded.`
-          : "The subterranean water-clock ran out before crossing the Finish Gate.";
+          : "Complete Level 1 before the timer expires to unlock Level 2.";
+      }
+      if (domRefs.completeUnlockBadge) {
+        if (isWin && justUnlocked === nextId && nextLevelObj) {
+          domRefs.completeUnlockBadge.hidden = false;
+          domRefs.completeUnlockBadge.textContent = `★ LEVEL ${nextId} UNLOCKED: ${nextLevelObj.name.toUpperCase()}`;
+        } else if (canContinueNext && nextLevelObj) {
+          domRefs.completeUnlockBadge.hidden = false;
+          domRefs.completeUnlockBadge.textContent = `✓ LEVEL ${nextId} READY: ${nextLevelObj.name.toUpperCase()}`;
+        } else {
+          domRefs.completeUnlockBadge.hidden = true;
+        }
       }
       if (domRefs.completeScoreValue) domRefs.completeScoreValue.textContent = formattedScore;
+      if (domRefs.completeHighScoreValue) {
+        domRefs.completeHighScoreValue.textContent = this.formatScore(gameState.highScore);
+      }
       if (domRefs.completeTimeValue) domRefs.completeTimeValue.textContent = formattedTimer;
       if (domRefs.completeBeatValue) domRefs.completeBeatValue.textContent = String(rp.beatAlignHits);
       if (domRefs.completeGatesValue) domRefs.completeGatesValue.textContent = String(rp.gatesTraversed);
+
+      if (domRefs.btnNextSector) {
+        const hasNext = Boolean(canContinueNext && nextLevelObj);
+        domRefs.btnNextSector.hidden = !hasNext;
+        domRefs.btnNextSector.disabled = !hasNext;
+        if (domRefs.btnNextSectorText && nextLevelObj) {
+          domRefs.btnNextSectorText.textContent = `Continue to Level ${nextId}`;
+        }
+      }
+      if (domRefs.btnPlayAgain) {
+        domRefs.btnPlayAgain.classList.toggle("fungal-btn--primary", !canContinueNext);
+        if (domRefs.btnPlayAgainText) {
+          domRefs.btnPlayAgainText.textContent = isWin
+            ? "Play Again"
+            : `Retry Level ${activeLevel.id}`;
+        }
+      }
     }
     if (domRefs.hudDripValue) {
       const interval = this.getEffectiveDripInterval();
@@ -5394,13 +5612,34 @@ const GameEngine = {
       );
     }
 
+    if (domRefs.levelSelectNotice) {
+      if (gameState.progression.lockNoticeTimer > 0 && gameState.progression.lockNotice) {
+        domRefs.levelSelectNotice.textContent = gameState.progression.lockNotice;
+      } else if (this.isLevelUnlocked(2)) {
+        domRefs.levelSelectNotice.textContent = "Sector 02 unlocked! Select an unlocked sector to race.";
+      } else {
+        domRefs.levelSelectNotice.textContent = "Complete Sector 01 (Spore Hollow) to unlock Level 2";
+      }
+    }
+
     for (const card of domRefs.sectorCards) {
-      const isSelected = Number(card.dataset.levelId) === activeLevel.id;
-      card.classList.toggle("is-selected", isSelected);
+      const lvlId = Number(card.dataset.levelId);
+      const isUnlocked = this.isLevelUnlocked(lvlId);
+      const isCompleted = this.isLevelCompleted(lvlId);
+      const isSelected = lvlId === activeLevel.id;
+      card.classList.toggle("is-selected", isSelected && isUnlocked);
+      card.classList.toggle("is-locked", !isUnlocked);
       card.setAttribute("aria-pressed", String(isSelected));
+      card.setAttribute("aria-disabled", String(!isUnlocked));
       const statusEl = card.querySelector(".sector-status");
       if (statusEl) {
-        statusEl.textContent = isSelected ? "● SELECTED SECTOR" : "CLICK TO SELECT";
+        statusEl.textContent = !isUnlocked
+          ? `🔒 LOCKED • CLEAR SECTOR 0${lvlId - 1}`
+          : isSelected
+            ? "● SELECTED SECTOR"
+            : isCompleted
+              ? "✓ CLEARED • CLICK TO PLAY"
+              : "● UNLOCKED • CLICK TO PLAY";
       }
     }
   },
@@ -6844,6 +7083,18 @@ const GameEngine = {
     this.updatePlayer(deltaTime);
     this.updateTutorialProgress(deltaTime);
     this.updateClickFeedback(deltaTime);
+    this.updateVictoryAnimation(deltaTime);
+
+    if (gameState.progression.lockNoticeTimer > 0) {
+      gameState.progression.lockNoticeTimer = Math.max(
+        0,
+        gameState.progression.lockNoticeTimer - deltaTime
+      );
+      if (gameState.progression.lockNoticeTimer === 0) {
+        gameState.progression.lockNotice = "";
+        this.syncUiState();
+      }
+    }
 
     if (timer.isTicking) {
       timer.elapsed += deltaTime;
@@ -6952,6 +7203,7 @@ function initUiRefs() {
     [GAME_STATES.COMPLETE]: document.getElementById("screen-complete"),
   };
   domRefs.sectorCards = Array.from(document.querySelectorAll(".sector-card"));
+  domRefs.levelSelectNotice = document.getElementById("levelSelectNotice");
   domRefs.activeSectorBadge = document.getElementById("activeSectorBadge");
   domRefs.standbyLevelTitle = document.getElementById("standbyLevelTitle");
   domRefs.standbyLevelMeta = document.getElementById("standbyLevelMeta");
@@ -6965,11 +7217,16 @@ function initUiRefs() {
   domRefs.btnDripFaster = document.getElementById("btnDripFaster");
   domRefs.btnRestartRun = document.getElementById("btnRestartRun");
   domRefs.btnPlayAgain = document.getElementById("btnPlayAgain");
+  domRefs.btnPlayAgainText = document.getElementById("btnPlayAgainText");
   domRefs.btnNextSector = document.getElementById("btnNextSector");
+  domRefs.btnNextSectorText = document.getElementById("btnNextSectorText");
+  domRefs.completePanel = document.getElementById("completePanel");
   domRefs.completeEyebrow = document.getElementById("completeEyebrow");
   domRefs.completeTitle = document.getElementById("completeTitle");
   domRefs.completeSubtitle = document.getElementById("completeSubtitle");
+  domRefs.completeUnlockBadge = document.getElementById("completeUnlockBadge");
   domRefs.completeScoreValue = document.getElementById("completeScoreValue");
+  domRefs.completeHighScoreValue = document.getElementById("completeHighScoreValue");
   domRefs.completeTimeValue = document.getElementById("completeTimeValue");
   domRefs.completeBeatValue = document.getElementById("completeBeatValue");
   domRefs.completeGatesValue = document.getElementById("completeGatesValue");

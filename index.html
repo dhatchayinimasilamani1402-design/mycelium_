@@ -140,24 +140,27 @@
               <div class="panel-accent-line" aria-hidden="true"></div>
               <p class="eyebrow eyebrow--cyan">MYCELIAL SECTORS</p>
               <h2 id="levels-heading" class="screen-title">LEVEL SELECTION</h2>
+              <p class="screen-meta" id="levelSelectNotice">
+                Complete Sector 01 (Spore Hollow) to unlock deeper sectors
+              </p>
 
               <div class="card-grid" role="group" aria-label="Available sectors">
-                <button type="button" class="sector-card is-selected" data-level-id="1" aria-pressed="true">
+                <button type="button" class="sector-card is-selected" data-level-id="1" aria-pressed="true" aria-disabled="false">
                   <span class="sector-status">● SELECTED SECTOR</span>
                   <span class="sector-name">Spore Hollow</span>
                   <span class="sector-meta">SECTOR 01 • Tutorial Grove</span>
                   <span class="sector-flow">Gentle Flow</span>
                 </button>
 
-                <button type="button" class="sector-card" data-level-id="2" aria-pressed="false">
-                  <span class="sector-status">CLICK TO SELECT</span>
+                <button type="button" class="sector-card is-locked" data-level-id="2" aria-pressed="false" aria-disabled="true">
+                  <span class="sector-status">🔒 LOCKED • CLEAR SECTOR 01</span>
                   <span class="sector-name">Cyan Veil Cavern</span>
                   <span class="sector-meta">SECTOR 02 • Adept</span>
                   <span class="sector-flow">Steady Tide</span>
                 </button>
 
-                <button type="button" class="sector-card" data-level-id="3" aria-pressed="false">
-                  <span class="sector-status">CLICK TO SELECT</span>
+                <button type="button" class="sector-card is-locked" data-level-id="3" aria-pressed="false" aria-disabled="true">
+                  <span class="sector-status">🔒 LOCKED • CLEAR SECTOR 02</span>
                   <span class="sector-name">Abyssal Clepsydra</span>
                   <span class="sector-meta">SECTOR 03 • Master</span>
                   <span class="sector-flow">Rapid Surge</span>
@@ -224,19 +227,29 @@
 
           <!-- Screen 5: Level Complete / Run Summary -->
           <section id="screen-complete" class="game-screen" aria-labelledby="completeTitle" hidden>
-            <div class="chamber-panel wide-panel">
+            <div class="chamber-panel wide-panel victory-panel" id="completePanel">
               <div class="panel-accent-line" aria-hidden="true"></div>
+              <div class="victory-crest" aria-hidden="true">
+                <span class="victory-crest-ring"></span>
+                <span class="victory-crest-star">✦</span>
+              </div>
               <p class="eyebrow eyebrow--cyan" id="completeEyebrow">SECTOR COMPLETE</p>
               <h2 id="completeTitle" class="screen-title">SPORE HOLLOW CLEARED!</h2>
               <p class="screen-description" id="completeSubtitle">
                 All clepsydra vessels matched, gates unlocked, and the finish portal was crossed.
               </p>
 
-              <div class="telemetry-strip telemetry-strip--quad" aria-label="Run completion summary">
-                <div class="telemetry-chip">
-                  <span class="telemetry-label">FINAL SCORE</span>
-                  <span class="telemetry-value" id="completeScoreValue">0000</span>
-                </div>
+              <p class="victory-unlock-pill" id="completeUnlockBadge" hidden>
+                ★ LEVEL 2 UNLOCKED: CYAN VEIL CAVERN
+              </p>
+
+              <div class="final-score-hero" id="completeFinalScoreBanner">
+                <span class="final-score-label">FINAL SCORE</span>
+                <span class="final-score-value" id="completeScoreValue">0000</span>
+                <span class="final-score-best">BEST: <strong id="completeHighScoreValue">0000</strong></span>
+              </div>
+
+              <div class="telemetry-strip telemetry-strip--tri" aria-label="Run completion summary">
                 <div class="telemetry-chip">
                   <span class="telemetry-label">TIME LEFT</span>
                   <span class="telemetry-value telemetry-value--cyan" id="completeTimeValue">0.0s</span>
@@ -254,11 +267,11 @@
               <div class="button-row">
                 <button type="button" class="fungal-btn fungal-btn--primary fungal-btn--compact" id="btnNextSector">
                   <span class="btn-spore" aria-hidden="true"></span>
-                  <span class="btn-text">Next Sector</span>
+                  <span class="btn-text" id="btnNextSectorText">Continue to Level 2</span>
                 </button>
                 <button type="button" class="fungal-btn fungal-btn--compact" id="btnPlayAgain">
                   <span class="btn-spore" aria-hidden="true"></span>
-                  <span class="btn-text">Play Again</span>
+                  <span class="btn-text" id="btnPlayAgainText">Play Again</span>
                 </button>
                 <button type="button" class="fungal-btn fungal-btn--compact" data-action="goto" data-target="menu">
                   <span class="btn-spore" aria-hidden="true"></span>
@@ -270,7 +283,7 @@
         </div>
 
         <footer class="hud-bar hud-bottom">
-          <span class="hud-muted" id="engineStatusBadge">PHASE 23 • LEVEL 1 SPORE DEAD-ENDS</span>
+          <span class="hud-muted" id="engineStatusBadge">PHASE 24 • LEVEL 1 PROGRESSION</span>
           <span class="hud-hint" id="footerHint">
             HOVER OR USE TAB / ↑ ↓ + ENTER
           </span>
