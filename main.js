@@ -1,10 +1,10 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Water-Level Measurement System
- * Implements dynamic water filling, cyan/blue water-level indicators,
- * target level markers, matching level detection, and smooth water animations
- * for all clepsydra vessels along the subterranean fungal circuit.
+ * Hyphae Network Clepsydra — Phase 11: Fantasy Fungal Explorer Player Character
+ * Adds an animated bioluminescent fantasy fungal explorer placed on the
+ * interconnected hyphae pathways with idle & running animations, smooth
+ * movement, glowing spore trail effects, and optional WASD/Arrow steering.
  */
 
 const GAME_CONFIG = {
@@ -100,27 +100,28 @@ const NETWORK_NODES = [
   { id: "C", x: 825, y: 374, radius: 19, color: PALETTE.glowCyan, phase: 2.0 },
   { id: "D", x: 165, y: 372, radius: 19, color: PALETTE.glowGreen, phase: 2.9 },
   { id: "E", x: 495, y: 266, radius: 22, color: PALETTE.cyanBright, phase: 0.7 },
+  { id: "G", x: 498, y: 410, radius: 0, color: PALETTE.cyanBright, phase: 0 },
 ];
 
 /**
  * Primary outer racing circuit segments.
  */
 const MAIN_CIRCUIT_SEGMENTS = [
-  { id: "M1", startX: 185, startY: 162, cp1X: 365, cp1Y: 102, cp2X: 620, cp2Y: 102, endX: 805, endY: 158, tone: "cyan", width: 34 },
-  { id: "M2", startX: 805, startY: 158, cp1X: 905, cp1Y: 192, cp2X: 912, cp2Y: 314, endX: 825, endY: 374, tone: "green", width: 34 },
-  { id: "M3", startX: 825, startY: 374, cp1X: 738, cp1Y: 434, cp2X: 608, cp2Y: 422, endX: 498, endY: 410, tone: "cyan", width: 34 },
-  { id: "M4", startX: 498, startY: 410, cp1X: 390, cp1Y: 398, cp2X: 262, cp2Y: 434, endX: 165, endY: 372, tone: "green", width: 34 },
-  { id: "M5", startX: 165, startY: 372, cp1X: 84, cp1Y: 320, cp2X: 92, cp2Y: 198, endX: 185, endY: 162, tone: "cyan", width: 34 },
+  { id: "M1", from: "A", to: "B", startX: 185, startY: 162, cp1X: 365, cp1Y: 102, cp2X: 620, cp2Y: 102, endX: 805, endY: 158, tone: "cyan", width: 34 },
+  { id: "M2", from: "B", to: "C", startX: 805, startY: 158, cp1X: 905, cp1Y: 192, cp2X: 912, cp2Y: 314, endX: 825, endY: 374, tone: "green", width: 34 },
+  { id: "M3", from: "C", to: "G", startX: 825, startY: 374, cp1X: 738, cp1Y: 434, cp2X: 608, cp2Y: 422, endX: 498, endY: 410, tone: "cyan", width: 34 },
+  { id: "M4", from: "G", to: "D", startX: 498, startY: 410, cp1X: 390, cp1Y: 398, cp2X: 262, cp2Y: 434, endX: 165, endY: 372, tone: "green", width: 34 },
+  { id: "M5", from: "D", to: "A", startX: 165, startY: 372, cp1X: 84, cp1Y: 320, cp2X: 92, cp2Y: 198, endX: 185, endY: 162, tone: "cyan", width: 34 },
 ];
 
 /**
  * Interconnected branching fungal routes linking junctions through the central nexus.
  */
 const BRANCH_ROUTE_SEGMENTS = [
-  { id: "B1", startX: 185, startY: 162, cp1X: 288, cp1Y: 224, cp2X: 390, cp2Y: 256, endX: 495, endY: 266, tone: "green", width: 24 },
-  { id: "B2", startX: 495, startY: 266, cp1X: 605, cp1Y: 258, cp2X: 706, cp2Y: 222, endX: 805, endY: 158, tone: "cyan", width: 24 },
-  { id: "B3", startX: 165, startY: 372, cp1X: 282, cp1Y: 334, cp2X: 392, cp2Y: 296, endX: 495, endY: 266, tone: "cyan", width: 24 },
-  { id: "B4", startX: 495, startY: 266, cp1X: 610, cp1Y: 296, cp2X: 722, cp2Y: 336, endX: 825, endY: 374, tone: "green", width: 24 },
+  { id: "B1", from: "A", to: "E", startX: 185, startY: 162, cp1X: 288, cp1Y: 224, cp2X: 390, cp2Y: 256, endX: 495, endY: 266, tone: "green", width: 24 },
+  { id: "B2", from: "E", to: "B", startX: 495, startY: 266, cp1X: 605, cp1Y: 258, cp2X: 706, cp2Y: 222, endX: 805, endY: 158, tone: "cyan", width: 24 },
+  { id: "B3", from: "D", to: "E", startX: 165, startY: 372, cp1X: 282, cp1Y: 334, cp2X: 392, cp2Y: 296, endX: 495, endY: 266, tone: "cyan", width: 24 },
+  { id: "B4", from: "E", to: "C", startX: 495, startY: 266, cp1X: 610, cp1Y: 296, cp2X: 722, cp2Y: 336, endX: 825, endY: 374, tone: "green", width: 24 },
 ];
 
 const ALL_PATHWAY_SEGMENTS = [...MAIN_CIRCUIT_SEGMENTS, ...BRANCH_ROUTE_SEGMENTS];
@@ -356,6 +357,18 @@ function buildPipeLut(segments, samplesPerSegment = 48) {
 function samplePipeLut(lut, u) {
   const clamped = ((u % 1) + 1) % 1;
   const targetDist = clamped * lut.totalLength;
+  return sampleLutByDistance(lut, targetDist);
+}
+
+/**
+ * Samples position and tangent angle along a pathway LUT at clamped distance [0, totalLength].
+ */
+function sampleSegmentLut(lut, dist) {
+  const targetDist = Math.max(0, Math.min(lut.totalLength, dist));
+  return sampleLutByDistance(lut, targetDist);
+}
+
+function sampleLutByDistance(lut, targetDist) {
   const { samples } = lut;
 
   let lo = 0;
@@ -378,6 +391,101 @@ function samplePipeLut(lut, u) {
     x: a.x + (b.x - a.x) * alpha,
     y: a.y + (b.y - a.y) * alpha,
     angle: b.angle,
+  };
+}
+
+/**
+ * Builds arc-length LUTs and node adjacency links for every hyphae pathway segment.
+ */
+function buildTrackNetwork() {
+  const segmentMap = {};
+  const nodeLinks = {};
+
+  for (const node of NETWORK_NODES) {
+    nodeLinks[node.id] = [];
+  }
+
+  for (const seg of ALL_PATHWAY_SEGMENTS) {
+    const lut = buildPipeLut([seg], 44);
+    const entry = { config: seg, lut };
+    segmentMap[seg.id] = entry;
+
+    const startSample = sampleSegmentLut(lut, 4);
+    const endSample = sampleSegmentLut(lut, Math.max(0, lut.totalLength - 4));
+
+    nodeLinks[seg.from].push({
+      segmentId: seg.id,
+      dir: 1,
+      exitAngle: startSample.angle,
+    });
+    nodeLinks[seg.to].push({
+      segmentId: seg.id,
+      dir: -1,
+      exitAngle: endSample.angle + Math.PI,
+    });
+  }
+
+  return { segmentMap, nodeLinks };
+}
+
+const TRACK_NETWORK = buildTrackNetwork();
+
+/**
+ * Curated hyphae exploration loop showcasing both outer circuit and inner branches.
+ */
+const EXPLORER_TOUR = [
+  { segmentId: "M4", dir: 1, pauseAtEnd: 1.0 },
+  { segmentId: "B3", dir: 1, pauseAtEnd: 1.5 },
+  { segmentId: "B2", dir: 1, pauseAtEnd: 0.7 },
+  { segmentId: "M2", dir: 1, pauseAtEnd: 0.7 },
+  { segmentId: "M3", dir: 1, pauseAtEnd: 1.4 },
+  { segmentId: "M4", dir: 1, pauseAtEnd: 0 },
+  { segmentId: "M5", dir: 1, pauseAtEnd: 0.8 },
+  { segmentId: "B1", dir: 1, pauseAtEnd: 1.4 },
+  { segmentId: "B4", dir: 1, pauseAtEnd: 0.7 },
+  { segmentId: "M3", dir: 1, pauseAtEnd: 1.4 },
+];
+
+/**
+ * Creates the Fantasy Fungal Explorer player character placed at the Start Gate on M4.
+ */
+function createFungalExplorer() {
+  const startSeg = TRACK_NETWORK.segmentMap.M4;
+  const startSample = sampleSegmentLut(startSeg.lut, 0);
+  const trailParticles = [];
+  for (let i = 0; i < 14; i++) {
+    trailParticles.push({
+      active: false,
+      x: startSample.x,
+      y: startSample.y,
+      vx: 0,
+      vy: 0,
+      radius: 2,
+      life: 0,
+      maxLife: 0.7,
+      isCyan: i % 2 === 0,
+    });
+  }
+
+  return {
+    x: startSample.x,
+    y: startSample.y,
+    segmentId: "M4",
+    dist: 0,
+    dir: 1,
+    angle: startSample.angle,
+    facing: -1,
+    speed: 0,
+    maxSpeed: 108,
+    animState: "idle", // "idle" | "running"
+    runBlend: 0,
+    runCycle: 0,
+    idleTime: 0,
+    tourIndex: 0,
+    pauseTimer: 1.2,
+    manualCooldown: 0,
+    trailSpawnTimer: 0,
+    trailParticles,
   };
 }
 
@@ -581,7 +689,7 @@ function createGroveParticles(count) {
  * Central game state environment initialized for Phase 09 and future phases.
  */
 const gameState = {
-  phase: "water-level-measurement",
+  phase: "fungal-explorer",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -612,15 +720,19 @@ const gameState = {
     fpsSampleTime: 0,
   },
   entities: {
-    player: null,
+    player: createFungalExplorer(),
     track: {
       nodes: NETWORK_NODES,
       mainSegments: MAIN_CIRCUIT_SEGMENTS,
       branchSegments: BRANCH_ROUTE_SEGMENTS,
+      network: TRACK_NETWORK,
     },
     clepsydraVessels: createClepsydraVessels(),
     matchedVesselsCount: 0,
     spores: [],
+  },
+  input: {
+    heldKeys: new Set(),
   },
 };
 
@@ -1809,6 +1921,281 @@ const CanvasRenderer = {
     ctx.restore();
   },
 
+  /**
+   * Renders the Fantasy Fungal Explorer character on the hyphae pathways with
+   * idle & running animations, articulated stride, glowing mushroom cap,
+   * spore-lantern, and trailing bioluminescent motes.
+   */
+  renderPlayer(state) {
+    const player = state.entities.player;
+    if (!player) return;
+
+    const ctx = this.ctx;
+    const elapsed = state.loop.totalElapsed;
+    const { x, y, facing, runBlend, runCycle, idleTime, trailParticles } = player;
+
+    // 1. Trailing glowing spore motes behind the explorer
+    ctx.save();
+    for (const mote of trailParticles) {
+      if (!mote.active) continue;
+      const ratio = Math.max(0, mote.life / mote.maxLife);
+      const color = mote.isCyan ? PALETTE.cyanBright : PALETTE.particleGreen;
+
+      ctx.globalAlpha = ratio * 0.28;
+      ctx.beginPath();
+      ctx.arc(mote.x, mote.y, mote.radius * 3.1, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+
+      ctx.globalAlpha = ratio * 0.85;
+      ctx.beginPath();
+      ctx.arc(mote.x, mote.y, mote.radius * (0.6 + ratio * 0.5), 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 2. Ground bioluminescent aura & contact shadow
+    ctx.save();
+    const auraPulse = 0.82 + 0.18 * Math.sin(elapsed * 3.2);
+    const auraRadius = (22 + runBlend * 6) * auraPulse;
+    const groundAura = ctx.createRadialGradient(x, y, 2, x, y, auraRadius);
+    groundAura.addColorStop(0, "rgba(34, 211, 238, 0.34)");
+    groundAura.addColorStop(0.55, "rgba(52, 211, 153, 0.18)");
+    groundAura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = groundAura;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 1, auraRadius, auraRadius * 0.48, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(2, 8, 7, 0.68)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 1, 9.5 - runBlend * 1.2, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 3. Character local animation metrics (smooth blend between idle and running)
+    const idleBob = Math.sin(idleTime * 2.8) * 1.3 * (1 - runBlend);
+    const idleBreath = Math.sin(idleTime * 2.8) * 0.035 * (1 - runBlend);
+    const runBounce = Math.abs(Math.sin(runCycle)) * 3.4 * runBlend;
+    const bodyY = idleBob - runBounce;
+    const stride = Math.sin(runCycle) * runBlend;
+    const lean = facing * 0.11 * runBlend;
+    const capTilt = Math.sin(idleTime * 1.8) * 0.04 * (1 - runBlend) - facing * 0.06 * runBlend;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // 4. Flowing bioluminescent explorer scarf / cape tail
+    const scarfWave = Math.sin(elapsed * 5.2 + runCycle * 1.4) * (1.8 + runBlend * 2.8);
+    ctx.save();
+    ctx.translate(0, bodyY - 12);
+    ctx.fillStyle = "rgba(14, 116, 144, 0.85)";
+    ctx.strokeStyle = PALETTE.cyanBright;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-facing * 3, -2);
+    ctx.quadraticCurveTo(
+      -facing * (11 + runBlend * 7),
+      -1 + scarfWave * 0.4,
+      -facing * (15 + runBlend * 9),
+      5 + scarfWave
+    );
+    ctx.quadraticCurveTo(
+      -facing * (8 + runBlend * 4),
+      6 + scarfWave * 0.5,
+      -facing * 2,
+      3
+    );
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 5. Articulated explorer legs & glowing-sole boots
+    const backFootX = -stride * 6.5;
+    const backFootY = -Math.max(0, -stride) * 3.6;
+    const frontFootX = stride * 6.5;
+    const frontFootY = -Math.max(0, stride) * 3.6;
+
+    // Back leg + boot
+    ctx.strokeStyle = "#102820";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-facing * 2.2, bodyY - 7);
+    ctx.lineTo(backFootX, backFootY - 1.5);
+    ctx.stroke();
+
+    ctx.fillStyle = PALETTE.barkHighlight;
+    ctx.beginPath();
+    ctx.ellipse(backFootX + facing * 1.2, backFootY - 1, 3.4, 2.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Front leg + boot
+    ctx.strokeStyle = "#183c30";
+    ctx.beginPath();
+    ctx.moveTo(facing * 2.2, bodyY - 7);
+    ctx.lineTo(frontFootX, frontFootY - 1.5);
+    ctx.stroke();
+
+    ctx.fillStyle = "#5c3c27";
+    ctx.beginPath();
+    ctx.ellipse(frontFootX + facing * 1.4, frontFootY - 1, 3.6, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = PALETTE.cyanBright;
+    ctx.fillRect(frontFootX - 1.5, frontFootY + 0.5, 4.2, 1);
+
+    // 6. Upper torso, cloak, spore-lantern, head & glowing fungal cap
+    ctx.translate(0, bodyY);
+    ctx.rotate(lean);
+
+    // Cloak torso
+    const cloakGrad = ctx.createLinearGradient(0, -18, 0, -4);
+    cloakGrad.addColorStop(0, "#165944");
+    cloakGrad.addColorStop(1, "#0b2e22");
+    ctx.fillStyle = cloakGrad;
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.72)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-6.5, -5.5);
+    ctx.quadraticCurveTo(-7.5, -13, -4.5, -17.5);
+    ctx.lineTo(4.5, -17.5);
+    ctx.quadraticCurveTo(7.5, -13, 6.5, -5.5);
+    ctx.quadraticCurveTo(0, -3.5, -6.5, -5.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Leather explorer satchel strap
+    ctx.strokeStyle = PALETTE.barkHighlight;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-facing * 4.5, -16);
+    ctx.lineTo(facing * 4.5, -8.5);
+    ctx.stroke();
+
+    // Swinging glowing spore-lantern on front arm
+    const lanternSwing = Math.sin(runCycle) * 2.2 * runBlend + Math.sin(idleTime * 2.2) * 0.8 * (1 - runBlend);
+    const lanternX = facing * 8.5 + lanternSwing * 0.4;
+    const lanternY = -10.5 + Math.abs(lanternSwing) * 0.25;
+
+    ctx.strokeStyle = PALETTE.barkHighlight;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(facing * 4.5, -13.5);
+    ctx.lineTo(lanternX, lanternY - 2.5);
+    ctx.stroke();
+
+    const lanternGlow = ctx.createRadialGradient(lanternX, lanternY, 1, lanternX, lanternY, 11);
+    lanternGlow.addColorStop(0, "rgba(103, 232, 249, 0.65)");
+    lanternGlow.addColorStop(0.55, "rgba(74, 222, 128, 0.24)");
+    lanternGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = lanternGlow;
+    ctx.beginPath();
+    ctx.arc(lanternX, lanternY, 11, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(lanternX, lanternY, 2.6, 0, Math.PI * 2);
+    ctx.fillStyle = "#e0f2fe";
+    ctx.fill();
+
+    // Head peek under mushroom cap + glowing cyan eyes
+    ctx.fillStyle = "#061511";
+    ctx.beginPath();
+    ctx.arc(0, -18.5, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle idle eye-blink every ~4 seconds
+    const blinkPhase = idleTime % 4.2;
+    const isBlinking = runBlend < 0.2 && blinkPhase > 4.02;
+    if (!isBlinking) {
+      const eyeOffsetX = facing * 1.8;
+      ctx.fillStyle = PALETTE.cyanBright;
+      ctx.beginPath();
+      ctx.arc(eyeOffsetX - 1.7, -18.2, 1.25, 0, Math.PI * 2);
+      ctx.arc(eyeOffsetX + 1.9, -18.2, 1.25, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(eyeOffsetX - 1.5, -18.5, 0.55, 0, Math.PI * 2);
+      ctx.arc(eyeOffsetX + 2.1, -18.5, 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const eyeOffsetX = facing * 1.8;
+      ctx.strokeStyle = PALETTE.cyanBright;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(eyeOffsetX - 2.6, -18.2);
+      ctx.lineTo(eyeOffsetX - 0.8, -18.2);
+      ctx.moveTo(eyeOffsetX + 1, -18.2);
+      ctx.lineTo(eyeOffsetX + 2.8, -18.2);
+      ctx.stroke();
+    }
+
+    // 7. Fantasy Bioluminescent Mushroom Cap Hat
+    ctx.save();
+    ctx.translate(0, -21.5);
+    ctx.rotate(capTilt);
+    ctx.scale(1 + idleBreath, 1 - idleBreath * 0.6);
+
+    // Outer cap luminescence
+    const capHalo = ctx.createRadialGradient(0, -4, 3, 0, -4, 21);
+    capHalo.addColorStop(0, "rgba(74, 222, 128, 0.28)");
+    capHalo.addColorStop(0.55, "rgba(34, 211, 238, 0.16)");
+    capHalo.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = capHalo;
+    ctx.beginPath();
+    ctx.arc(0, -4, 21, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Underside glowing gill bowl
+    ctx.fillStyle = "#082923";
+    ctx.beginPath();
+    ctx.ellipse(0, 1.5, 13.5, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dome of the fantasy mushroom cap
+    const capGrad = ctx.createLinearGradient(0, -14, 0, 3);
+    capGrad.addColorStop(0, "#2dd4bf");
+    capGrad.addColorStop(0.45, "#0f766e");
+    capGrad.addColorStop(1, "#064e3b");
+
+    ctx.fillStyle = capGrad;
+    ctx.strokeStyle = PALETTE.cyanBright;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-14, 1.5);
+    ctx.bezierCurveTo(-15, -9, -7, -14.5, 0, -14.5);
+    ctx.bezierCurveTo(7, -14.5, 15, -9, 14, 1.5);
+    ctx.quadraticCurveTo(0, 5.2, -14, 1.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing cap spots (emerald & cyan)
+    const capPulse = 0.72 + 0.28 * Math.sin(elapsed * 3.5);
+    ctx.globalAlpha = capPulse;
+    const spots = [
+      { sx: -6.5, sy: -4.5, r: 2.1, color: PALETTE.cyanBright },
+      { sx: -1, sy: -8.5, r: 2.4, color: PALETTE.particleGreen },
+      { sx: 5.8, sy: -5.2, r: 1.9, color: PALETTE.cyanBright },
+      { sx: 2.2, sy: -2, r: 1.4, color: "#e0f2fe" },
+    ];
+    for (const s of spots) {
+      ctx.beginPath();
+      ctx.arc(s.sx, s.sy, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = s.color;
+      ctx.fill();
+    }
+
+    ctx.restore();
+    ctx.restore();
+  },
+
   renderEnvironmentLayer(state) {
     const ctx = this.ctx;
     const { logicalWidth, logicalHeight } = GAME_CONFIG;
@@ -1838,6 +2225,7 @@ const CanvasRenderer = {
     this.renderBackgroundLayer(state);
     this.renderSiphonLayer(state);
     this.renderClepsydraVessels(state);
+    this.renderPlayer(state);
     this.renderEnvironmentLayer(state);
   },
 };
@@ -1874,6 +2262,8 @@ const GameEngine = {
       vessel.matchHoldTimer = 0;
     }
 
+    gameState.entities.player = createFungalExplorer();
+
     this.syncUiState();
   },
 
@@ -1891,6 +2281,7 @@ const GameEngine = {
 
     if (nextState !== GAME_STATES.PLAY) {
       handleCanvasPointerLeave();
+      gameState.input.heldKeys.clear();
     }
 
     if (domRefs.overlay) {
@@ -1909,7 +2300,7 @@ const GameEngine = {
         nextState === GAME_STATES.MENU
           ? "HOVER OR USE TAB / ↑ ↓ + ENTER"
           : nextState === GAME_STATES.PLAY
-            ? "CLICK ANY VESSEL TO SURGE WATER • ESC FOR MENU"
+            ? "WASD / ARROWS TO MOVE • CLICK VESSEL TO SURGE • ESC FOR MENU"
             : "CLICK BACK OR PRESS ESC FOR MAIN MENU";
     }
 
@@ -2152,6 +2543,241 @@ const GameEngine = {
     }
   },
 
+  /**
+   * Computes normalized directional input vector from held WASD / Arrow keys.
+   */
+  getMovementInput() {
+    if (gameState.currentState !== GAME_STATES.PLAY) {
+      return null;
+    }
+    const keys = gameState.input.heldKeys;
+    let ix = 0;
+    let iy = 0;
+    if (keys.has("ArrowLeft") || keys.has("a") || keys.has("A")) ix -= 1;
+    if (keys.has("ArrowRight") || keys.has("d") || keys.has("D")) ix += 1;
+    if (keys.has("ArrowUp") || keys.has("w") || keys.has("W")) iy -= 1;
+    if (keys.has("ArrowDown") || keys.has("s") || keys.has("S")) iy += 1;
+
+    if (ix === 0 && iy === 0) return null;
+    const len = Math.hypot(ix, iy);
+    return { x: ix / len, y: iy / len };
+  },
+
+  /**
+   * Picks the connected hyphae segment whose outgoing direction best aligns with input.
+   */
+  chooseBranchAtNode(nodeId, inputVec, currentSegmentId) {
+    const links = TRACK_NETWORK.nodeLinks[nodeId] || [];
+    if (!links.length) return null;
+
+    let best = null;
+    let bestDot = -Infinity;
+    for (const link of links) {
+      const dot =
+        Math.cos(link.exitAngle) * inputVec.x + Math.sin(link.exitAngle) * inputVec.y;
+      const penalty = link.segmentId === currentSegmentId ? -0.15 : 0;
+      if (dot + penalty > bestDot) {
+        bestDot = dot + penalty;
+        best = link;
+      }
+    }
+
+    // Require intentional alignment so explorer doesn't bounce backward unexpectedly
+    return bestDot > 0.2 ? best : null;
+  },
+
+  /**
+   * Smoothly advances the fantasy fungal explorer along the hyphae pathways,
+   * blending idle/running animations and emitting glowing spore trail motes.
+   */
+  updatePlayer(deltaTime) {
+    const player = gameState.entities.player;
+    if (!player) return;
+
+    const segEntry = TRACK_NETWORK.segmentMap[player.segmentId];
+    if (!segEntry) return;
+
+    const inputVec = this.getMovementInput();
+    let desiredSpeed = 0;
+
+    if (inputVec) {
+      player.manualCooldown = 2.6;
+      player.pauseTimer = 0;
+
+      const curSample = sampleSegmentLut(segEntry.lut, player.dist);
+      const tx = Math.cos(curSample.angle);
+      const ty = Math.sin(curSample.angle);
+      const projection = tx * inputVec.x + ty * inputVec.y;
+
+      if (Math.abs(projection) > 0.12) {
+        player.dir = projection >= 0 ? 1 : -1;
+        desiredSpeed = player.maxSpeed * Math.min(1, Math.abs(projection) + 0.35);
+      }
+
+      // Allow switching onto a better-aligned branch if right at a node
+      const atStart = player.dist <= 2 && player.dir < 0;
+      const atEnd = player.dist >= segEntry.lut.totalLength - 2 && player.dir > 0;
+      if (atStart || atEnd) {
+        const nodeId = atStart ? segEntry.config.from : segEntry.config.to;
+        const chosen = this.chooseBranchAtNode(nodeId, inputVec, player.segmentId);
+        if (chosen) {
+          const nextSeg = TRACK_NETWORK.segmentMap[chosen.segmentId];
+          player.segmentId = chosen.segmentId;
+          player.dir = chosen.dir;
+          player.dist = chosen.dir === 1 ? 2 : nextSeg.lut.totalLength - 2;
+        } else {
+          desiredSpeed = 0;
+        }
+      }
+    } else if (player.manualCooldown > 0) {
+      player.manualCooldown = Math.max(0, player.manualCooldown - deltaTime);
+      desiredSpeed = 0;
+    } else if (player.pauseTimer > 0) {
+      player.pauseTimer = Math.max(0, player.pauseTimer - deltaTime);
+      desiredSpeed = 0;
+    } else {
+      // Smooth autonomous patrol across main circuit & branching hyphae routes
+      const tourStep = EXPLORER_TOUR[player.tourIndex];
+      player.segmentId = tourStep.segmentId;
+      player.dir = tourStep.dir;
+
+      const remaining =
+        player.dir === 1 ? segEntry.lut.totalLength - player.dist : player.dist;
+
+      if (tourStep.pauseAtEnd > 0 && remaining < 28) {
+        desiredSpeed = Math.max(26, (remaining / 28) * player.maxSpeed);
+      } else {
+        desiredSpeed = player.maxSpeed * 0.92;
+      }
+    }
+
+    // Smooth acceleration & deceleration for fluid movement
+    const accelRate = desiredSpeed > player.speed ? 6.5 : 8.5;
+    player.speed += (desiredSpeed - player.speed) * (1 - Math.exp(-accelRate * deltaTime));
+    if (desiredSpeed === 0 && player.speed < 2) {
+      player.speed = 0;
+    }
+
+    // Advance along current segment LUT
+    const activeSeg = TRACK_NETWORK.segmentMap[player.segmentId];
+    player.dist += player.dir * player.speed * deltaTime;
+
+    if (!inputVec && player.manualCooldown <= 0 && player.pauseTimer <= 0) {
+      if (
+        (player.dir === 1 && player.dist >= activeSeg.lut.totalLength) ||
+        (player.dir === -1 && player.dist <= 0)
+      ) {
+        const finishedStep = EXPLORER_TOUR[player.tourIndex];
+        player.tourIndex = (player.tourIndex + 1) % EXPLORER_TOUR.length;
+        const nextStep = EXPLORER_TOUR[player.tourIndex];
+        const nextSeg = TRACK_NETWORK.segmentMap[nextStep.segmentId];
+
+        player.segmentId = nextStep.segmentId;
+        player.dir = nextStep.dir;
+        player.dist = nextStep.dir === 1 ? 0 : nextSeg.lut.totalLength;
+        if (finishedStep.pauseAtEnd > 0) {
+          player.pauseTimer = finishedStep.pauseAtEnd;
+          player.speed = 0;
+        }
+      }
+    } else {
+      // Clamp manual movement cleanly to segment ends (with seamless junction continuation)
+      if (player.dist >= activeSeg.lut.totalLength) {
+        if (inputVec) {
+          const chosen = this.chooseBranchAtNode(
+            activeSeg.config.to,
+            inputVec,
+            player.segmentId
+          );
+          if (chosen) {
+            const nextSeg = TRACK_NETWORK.segmentMap[chosen.segmentId];
+            player.segmentId = chosen.segmentId;
+            player.dir = chosen.dir;
+            player.dist = chosen.dir === 1 ? 1 : nextSeg.lut.totalLength - 1;
+          } else {
+            player.dist = activeSeg.lut.totalLength;
+            player.speed = 0;
+          }
+        } else {
+          player.dist = activeSeg.lut.totalLength;
+          player.speed = 0;
+        }
+      } else if (player.dist <= 0) {
+        if (inputVec) {
+          const chosen = this.chooseBranchAtNode(
+            activeSeg.config.from,
+            inputVec,
+            player.segmentId
+          );
+          if (chosen) {
+            const nextSeg = TRACK_NETWORK.segmentMap[chosen.segmentId];
+            player.segmentId = chosen.segmentId;
+            player.dir = chosen.dir;
+            player.dist = chosen.dir === 1 ? 1 : nextSeg.lut.totalLength - 1;
+          } else {
+            player.dist = 0;
+            player.speed = 0;
+          }
+        } else {
+          player.dist = 0;
+          player.speed = 0;
+        }
+      }
+    }
+
+    // Update world coordinates, facing, and animation state
+    const finalSeg = TRACK_NETWORK.segmentMap[player.segmentId];
+    const sample = sampleSegmentLut(finalSeg.lut, player.dist);
+    player.x = sample.x;
+    player.y = sample.y;
+    player.angle = player.dir === 1 ? sample.angle : sample.angle + Math.PI;
+
+    const moveCos = Math.cos(player.angle);
+    if (Math.abs(moveCos) > 0.12) {
+      player.facing = moveCos >= 0 ? 1 : -1;
+    }
+
+    const isRunning = player.speed > 14;
+    player.animState = isRunning ? "running" : "idle";
+    const targetBlend = isRunning ? Math.min(1, player.speed / (player.maxSpeed * 0.7)) : 0;
+    player.runBlend += (targetBlend - player.runBlend) * (1 - Math.exp(-10 * deltaTime));
+
+    if (isRunning) {
+      player.runCycle = (player.runCycle + deltaTime * (7.5 + (player.speed / player.maxSpeed) * 5.5)) % (Math.PI * 2);
+    } else {
+      player.idleTime += deltaTime;
+    }
+
+    // Emit & update glowing spore trail motes while running
+    if (isRunning) {
+      player.trailSpawnTimer += deltaTime;
+      if (player.trailSpawnTimer >= 0.085) {
+        player.trailSpawnTimer = 0;
+        const slot =
+          player.trailParticles.find((m) => !m.active) || player.trailParticles[0];
+        slot.active = true;
+        slot.x = player.x - player.facing * 6;
+        slot.y = player.y - 4;
+        slot.vx = -player.facing * 12;
+        slot.vy = -14;
+        slot.radius = 1.6 + (gameState.loop.frameCount % 3) * 0.4;
+        slot.life = 0.65;
+        slot.maxLife = 0.65;
+      }
+    }
+
+    for (const mote of player.trailParticles) {
+      if (!mote.active) continue;
+      mote.x += mote.vx * deltaTime;
+      mote.y += mote.vy * deltaTime;
+      mote.life -= deltaTime;
+      if (mote.life <= 0) {
+        mote.active = false;
+        mote.life = 0;
+      }
+    }
+  },
+
   update(deltaTime) {
     const { loop, environment, timer } = gameState;
 
@@ -2170,6 +2796,7 @@ const GameEngine = {
 
     this.updateSiphons(deltaTime);
     this.updateClepsydraVessels(deltaTime);
+    this.updatePlayer(deltaTime);
 
     if (timer.isTicking) {
       timer.elapsed += deltaTime;
@@ -2288,6 +2915,8 @@ function bindUiEvents() {
   }
 
   window.addEventListener("keydown", handleKeyDown);
+  window.addEventListener("keyup", handleKeyUp);
+  window.addEventListener("blur", handleWindowBlur);
   window.addEventListener("resize", handleResize);
   document.addEventListener("visibilitychange", handleVisibilityChange);
 }
@@ -2349,6 +2978,21 @@ function handleCanvasPointerLeave() {
   }
 }
 
+const MOVEMENT_KEYS = new Set([
+  "w",
+  "a",
+  "s",
+  "d",
+  "W",
+  "A",
+  "S",
+  "D",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+]);
+
 function handleKeyDown(event) {
   const activeSection = domRefs.screens[gameState.currentState];
   if (!activeSection) return;
@@ -2356,6 +3000,12 @@ function handleKeyDown(event) {
   if (event.key === "Escape" && gameState.currentState !== GAME_STATES.MENU) {
     event.preventDefault();
     GameEngine.setState(GAME_STATES.MENU, true);
+    return;
+  }
+
+  if (gameState.currentState === GAME_STATES.PLAY && MOVEMENT_KEYS.has(event.key)) {
+    event.preventDefault();
+    gameState.input.heldKeys.add(event.key);
     return;
   }
 
@@ -2374,6 +3024,16 @@ function handleKeyDown(event) {
       idx === -1 ? focusables.length - 1 : (idx - 1 + focusables.length) % focusables.length;
     focusables[prevIdx].focus({ preventScroll: true });
   }
+}
+
+function handleKeyUp(event) {
+  if (MOVEMENT_KEYS.has(event.key)) {
+    gameState.input.heldKeys.delete(event.key);
+  }
+}
+
+function handleWindowBlur() {
+  gameState.input.heldKeys.clear();
 }
 
 function handleResize() {
