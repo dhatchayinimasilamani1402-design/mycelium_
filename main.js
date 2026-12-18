@@ -1,11 +1,12 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 17: Water Drip Mechanics
- * Implements automatic synchronized water dripping, adjustable drip timing controls
- * (HUD buttons, canvas regulator dial, and [ / ] keys), siphon-to-vessel water
- * flow animations, timing-based vessel filling, visual cadence/beat feedback,
- * and full compatibility with Phase 16 clepsydra vessel alignment mechanics.
+ * Hyphae Network Clepsydra — Phase 18: Gate Opening & Closing Mechanics
+ * Implements animated mycelial sluice gates spanning outer hyphae pathways,
+ * timed gate opening triggered by water-level alignment & harmonic matching,
+ * automatic gate closing with warning countdowns, direct player gate
+ * interaction (click, Space/E proximity, and barrier collision/passage),
+ * and distinct emerald-cyan open vs. coral-amber closed visual states.
  */
 
 const GAME_CONFIG = {
@@ -242,6 +243,48 @@ const VESSEL_LAYOUTS = [
     targetLevel: 0.8,
     rateFactor: 0.96,
     phase: 0.9,
+  },
+];
+
+/**
+ * Animated mycelial pathway sluice gates linked 1-to-1 with each Clepsydra Vessel.
+ */
+const GATE_LAYOUTS = [
+  {
+    id: "west-gate",
+    label: "WEST GATE",
+    linkedVesselId: "west-vessel",
+    segmentId: "M5",
+    t: 0.72,
+    alignOpenDuration: 10.0,
+    matchOpenDuration: 5.5,
+  },
+  {
+    id: "north-gate",
+    label: "NORTH GATE",
+    linkedVesselId: "north-vessel",
+    segmentId: "M1",
+    t: 0.5,
+    alignOpenDuration: 10.0,
+    matchOpenDuration: 5.5,
+  },
+  {
+    id: "east-gate",
+    label: "EAST GATE",
+    linkedVesselId: "east-vessel",
+    segmentId: "M2",
+    t: 0.3,
+    alignOpenDuration: 10.0,
+    matchOpenDuration: 5.5,
+  },
+  {
+    id: "south-gate",
+    label: "CIRCUIT GATE",
+    linkedVesselId: "gate-vessel",
+    segmentId: "M3",
+    t: 0.5,
+    alignOpenDuration: 10.0,
+    matchOpenDuration: 5.5,
   },
 ];
 
@@ -748,6 +791,7 @@ function createFungalExplorer() {
     boundaryContact: { x: startSample.x, y: startSample.y, nx: 0, ny: 0, alpha: 0 },
     collisionFlash: 0,
     collisionCount: 0,
+    boostTimer: 0,
     trailSpawnTimer: 0,
     trailParticles,
     footstepRings,
@@ -899,6 +943,55 @@ function createClepsydraVessels() {
   });
 }
 
+/**
+ * Instantiates animated sluice gate objects along the hyphae racing circuit.
+ */
+function createClepsydraGates() {
+  return GATE_LAYOUTS.map((cfg, idx) => {
+    const segEntry = TRACK_NETWORK.segmentMap[cfg.segmentId];
+    const dist = segEntry.lut.totalLength * cfg.t;
+    const sample = sampleSegmentLut(segEntry.lut, dist);
+    const segHalfWidth = (segEntry.config.width || 34) * 0.5;
+    const dirX = Math.cos(sample.angle);
+    const dirY = Math.sin(sample.angle);
+
+    return {
+      id: cfg.id,
+      label: cfg.label,
+      linkedVesselId: cfg.linkedVesselId,
+      segmentId: cfg.segmentId,
+      x: sample.x,
+      y: sample.y,
+      angle: sample.angle,
+      dirX,
+      dirY,
+      perpX: -dirY,
+      perpY: dirX,
+      halfSpan: segHalfWidth + 4,
+      thickness: 9,
+      isOpen: false,
+      openProgress: 0, // 0 = closed, 1 = fully open
+      openTimer: 0,
+      openDuration: cfg.alignOpenDuration,
+      alignOpenDuration: cfg.alignOpenDuration,
+      matchOpenDuration: cfg.matchOpenDuration,
+      openReason: "locked", // "locked" | "matched" | "aligned" | "manual" | "circuit"
+      closingWarning: false,
+      passAwarded: false,
+      playerInside: false,
+      passCount: 0,
+      isHovered: false,
+      hoverGlow: 0,
+      isProximityTarget: false,
+      hitFlash: 0,
+      pulseFlash: 0,
+      tetherFlash: 0,
+      cooldown: 0,
+      phase: idx * 0.85,
+    };
+  });
+}
+
 function createSiphonState() {
   return SIPHON_SYSTEMS.map((sys, sysIdx) => {
     const lut = buildPipeLut(sys.segments, 48);
@@ -1010,7 +1103,7 @@ function createGroveParticles(count) {
 const initialVessels = createClepsydraVessels();
 
 const gameState = {
-  phase: "water-drip-mechanics",
+  phase: "clepsydra-gates",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -1066,9 +1159,11 @@ const gameState = {
       corridors: PATH_CORRIDORS,
     },
     clepsydraVessels: initialVessels,
+    gates: createClepsydraGates(),
     obstacles: createObstacles(initialVessels),
     matchedVesselsCount: 0,
     alignedVesselsCount: 0,
+    openGatesCount: 0,
     circuitResetTimer: 0,
     spores: [],
   },
@@ -3303,6 +3398,208 @@ const CanvasRenderer = {
     ctx.restore();
   },
 
+  /**
+   * Renders animated clepsydra gates across the hyphae racing circuit with clear
+   * open/closed visual states, sliding energy leaves, vessel tethers, and countdown bars.
+   */
+  renderGates(state) {
+    const ctx = this.ctx;
+    const elapsed = state.loop.totalElapsed;
+
+    for (const gate of state.entities.gates) {
+      const {
+        x,
+        y,
+        angle,
+        halfSpan,
+        isOpen,
+        openProgress,
+        openTimer,
+        openDuration,
+        closingWarning,
+        isHovered,
+        hoverGlow,
+        isProximityTarget,
+        hitFlash,
+        pulseFlash,
+        tetherFlash,
+        phase,
+      } = gate;
+
+      const vessel = GameEngine.getGateLinkedVessel(gate);
+      const waterReady = Boolean(
+        vessel && (vessel.isAligned || GameEngine.isVesselLevelMatched(vessel))
+      );
+
+      // 1. Energetic tether connecting linked clepsydra vessel to its gate
+      if (tetherFlash > 0.02 || hoverGlow > 0.08 || isProximityTarget) {
+        if (vessel) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(tetherFlash * 0.72, hoverGlow * 0.5, isProximityTarget ? 0.45 : 0);
+          ctx.setLineDash([6, 6]);
+          ctx.lineDashOffset = -elapsed * 32;
+          ctx.strokeStyle = isOpen
+            ? PALETTE.particleGreen
+            : waterReady
+              ? PALETTE.cyanBright
+              : PALETTE.collisionCoral;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(vessel.x, vessel.y);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 2. Rotated gate portal & animated sliding leaves
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      const flashWarn = closingWarning && Math.sin(elapsed * 16) > 0;
+      const primaryColor = isOpen
+        ? flashWarn
+          ? PALETTE.collisionAmber
+          : PALETTE.particleGreen
+        : hitFlash > 0.15
+          ? PALETTE.collisionCoral
+          : waterReady
+            ? PALETTE.cyanBright
+            : PALETTE.collisionCoral;
+
+      // Portal floor glow channel
+      ctx.fillStyle = isOpen
+        ? flashWarn
+          ? "rgba(251, 191, 36, 0.22)"
+          : "rgba(52, 211, 153, 0.2)"
+        : "rgba(251, 113, 133, 0.15)";
+      ctx.fillRect(-10, -halfSpan, 20, halfSpan * 2);
+
+      // Retracting sliding barrier leaves (-halfSpan..-slideOffset and +slideOffset..+halfSpan)
+      const slideOffset = openProgress * (halfSpan * 0.88);
+      const leafLen = Math.max(3, halfSpan - slideOffset);
+
+      for (const side of [-1, 1]) {
+        const yOuter = side * halfSpan;
+        const yInner = side * slideOffset;
+        const rectY = side === -1 ? yOuter : yInner;
+
+        ctx.fillStyle = isOpen
+          ? "rgba(16, 185, 129, 0.42)"
+          : hitFlash > 0.15
+            ? "rgba(251, 113, 133, 0.65)"
+            : "rgba(88, 22, 38, 0.72)";
+        ctx.fillRect(-4.5, rectY, 9, leafLen);
+
+        ctx.strokeStyle = primaryColor;
+        ctx.lineWidth = 1.6 + hoverGlow * 0.6 + pulseFlash * 0.6;
+        ctx.strokeRect(-4.5, rectY, 9, leafLen);
+
+        // Luminous edge laser core
+        ctx.beginPath();
+        ctx.moveTo(0, yOuter);
+        ctx.lineTo(0, yInner);
+        ctx.strokeStyle = isOpen ? "#a7f3d0" : "#fecdd3";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+
+      // Center iris lock seal when barrier leaves are nearly closed
+      if (openProgress < 0.45) {
+        const sealScale = 1 - openProgress / 0.45;
+        ctx.save();
+        ctx.scale(sealScale, sealScale);
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.lineTo(7, 0);
+        ctx.lineTo(0, 7);
+        ctx.lineTo(-7, 0);
+        ctx.closePath();
+        ctx.fillStyle = waterReady ? PALETTE.cyanBright : PALETTE.collisionCoral;
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Flanking mycelial gate emitter pylons
+      for (const side of [-1, 1]) {
+        const py = side * halfSpan;
+        ctx.beginPath();
+        ctx.arc(0, py, 5.8, 0, Math.PI * 2);
+        ctx.fillStyle = PALETTE.barkDark;
+        ctx.fill();
+        ctx.strokeStyle = primaryColor;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, py, 2.3 + Math.sin(elapsed * 4 + phase) * 0.4, 0, Math.PI * 2);
+        ctx.fillStyle = primaryColor;
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      // 3. Upright status badge & timed countdown bar above gate
+      if (state.currentState === GAME_STATES.PLAY) {
+        const badgeY = y - 28;
+        let label = "LOCKED";
+        let badgeW = 58;
+        let strokeCol = PALETTE.collisionCoral;
+        let fillCol = "rgba(58, 14, 26, 0.9)";
+        let textCol = "#fecdd3";
+        let alpha = 0.78;
+
+        if (isOpen) {
+          label = closingWarning
+            ? `CLOSING ${openTimer.toFixed(1)}s`
+            : `OPEN • ${openTimer.toFixed(1)}s`;
+          badgeW = 84;
+          strokeCol = closingWarning ? PALETTE.collisionAmber : PALETTE.particleGreen;
+          fillCol = closingWarning ? "rgba(66, 40, 8, 0.92)" : "rgba(6, 46, 38, 0.92)";
+          textCol = closingWarning ? "#fde68a" : "#bbf7d0";
+          alpha = 1;
+        } else if (waterReady) {
+          label = isProximityTarget ? "[SPACE] OPEN" : "CLICK OPEN";
+          badgeW = 82;
+          strokeCol = PALETTE.cyanBright;
+          fillCol = "rgba(8, 47, 73, 0.92)";
+          textCol = "#e0f2fe";
+          alpha = 0.95;
+        } else if (isHovered || isProximityTarget || hitFlash > 0.1) {
+          label = vessel ? `ALIGN ${vessel.label}` : "LOCKED";
+          badgeW = 76;
+          alpha = 0.96;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        this.traceRoundedRect(ctx, x - badgeW * 0.5, badgeY - 7, badgeW, 14, 4);
+        ctx.fillStyle = fillCol;
+        ctx.fill();
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "700 9px 'Cascadia Mono', 'Consolas', monospace";
+        ctx.fillStyle = textCol;
+        ctx.fillText(label, x, badgeY + 0.5);
+
+        if (isOpen && openDuration > 0) {
+          const ratio = Math.max(0, Math.min(1, openTimer / openDuration));
+          ctx.fillStyle = strokeCol;
+          ctx.fillRect(x - badgeW * 0.5 + 3, badgeY + 5, (badgeW - 6) * ratio, 1.8);
+        }
+        ctx.restore();
+      }
+    }
+  },
+
   render(state) {
     if (!this.ctx) return;
     this.clear();
@@ -3310,6 +3607,7 @@ const CanvasRenderer = {
     this.renderSiphonLayer(state);
     this.renderClepsydraVessels(state);
     this.renderDripTimingDial(state);
+    this.renderGates(state);
     this.renderObstacles(state);
     this.renderPlayer(state);
     this.renderCollisionFeedbackLayer(state);
@@ -3457,6 +3755,119 @@ const GameEngine = {
     gameState.entities.matchedVesselsCount = matchedCount;
     gameState.entities.alignedVesselsCount = 0;
     gameState.entities.circuitResetTimer = 0;
+    this.resetGates();
+  },
+
+  resetGates() {
+    for (const gate of gameState.entities.gates) {
+      gate.isOpen = false;
+      gate.openProgress = 0;
+      gate.openTimer = 0;
+      gate.openDuration = gate.alignOpenDuration;
+      gate.openReason = "locked";
+      gate.closingWarning = false;
+      gate.passAwarded = false;
+      gate.playerInside = false;
+      gate.isProximityTarget = false;
+      gate.hitFlash = 0;
+      gate.pulseFlash = 0;
+      gate.tetherFlash = 0;
+      gate.cooldown = 0;
+    }
+    gameState.entities.openGatesCount = 0;
+  },
+
+  getGateLinkedVessel(gate) {
+    if (!gate) return null;
+    return (
+      gameState.entities.clepsydraVessels.find((v) => v.id === gate.linkedVesselId) || null
+    );
+  },
+
+  findGateForVessel(vesselId) {
+    return (
+      gameState.entities.gates.find((g) => g.linkedVesselId === vesselId) || null
+    );
+  },
+
+  /**
+   * Triggers timed gate opening in response to aligned/matched water level or player unlock.
+   */
+  openGate(gate, reason = "aligned", duration = null) {
+    if (!gate) return false;
+    const level = this.getCurrentLevel();
+    const sectorScale = Math.max(0.7, 1 - (level.id - 1) * 0.1);
+    const rawDur =
+      duration !== null
+        ? duration
+        : reason === "matched"
+          ? gate.matchOpenDuration
+          : gate.alignOpenDuration;
+    const finalDur = Number((rawDur * sectorScale).toFixed(2));
+    const wasOpen = gate.isOpen;
+
+    gate.isOpen = true;
+    gate.openReason = reason;
+    gate.openDuration = finalDur;
+    gate.openTimer = Math.max(gate.openTimer, finalDur);
+    gate.closingWarning = false;
+    gate.pulseFlash = 1;
+    gate.tetherFlash = 1;
+    if (!wasOpen) {
+      gate.passAwarded = false;
+      if (gameState.currentState === GAME_STATES.PLAY) {
+        this.spawnClickBurst(gate.x, gate.y - 12, "GATE OPEN!", PALETTE.particleGreen);
+      }
+    }
+    return true;
+  },
+
+  /**
+   * Automatically or manually closes a pathway gate with visual feedback.
+   */
+  closeGate(gate, silent = false) {
+    if (!gate) return;
+    const wasOpen = gate.isOpen;
+    gate.isOpen = false;
+    gate.openTimer = 0;
+    gate.closingWarning = false;
+    gate.openReason = "locked";
+    gate.passAwarded = false;
+    gate.pulseFlash = 0.7;
+
+    if (wasOpen && !silent && gameState.currentState === GAME_STATES.PLAY) {
+      this.spawnClickBurst(gate.x, gate.y - 12, "GATE CLOSED", PALETTE.collisionAmber);
+    }
+  },
+
+  /**
+   * Handles direct mouse or Space/E player interaction with a clepsydra gate.
+   */
+  interactWithGate(gate, clickPoint = null) {
+    if (!gate || gameState.currentState !== GAME_STATES.PLAY) return false;
+    const fx = clickPoint ? clickPoint.x : gate.x;
+    const fy = clickPoint ? clickPoint.y : gate.y - 10;
+    const vessel = this.getGateLinkedVessel(gate);
+    const waterReady = Boolean(
+      vessel && (vessel.isAligned || this.isVesselLevelMatched(vessel))
+    );
+
+    if (gate.isOpen) {
+      this.closeGate(gate, false);
+      return true;
+    }
+
+    if (waterReady) {
+      this.openGate(gate, "manual", gate.alignOpenDuration);
+      this.spawnClickBurst(fx, fy, "GATE UNLOCKED", PALETTE.cyanBright);
+      return true;
+    }
+
+    gate.hitFlash = 1;
+    gate.tetherFlash = 1;
+    const needLabel = vessel ? `ALIGN ${vessel.label}` : "WATER UNALIGNED";
+    this.spawnClickBurst(fx, fy, needLabel, PALETTE.collisionCoral);
+    return false;
   },
 
   resetRunState() {
@@ -3515,7 +3926,7 @@ const GameEngine = {
         nextState === GAME_STATES.MENU
           ? "HOVER OR USE TAB / ↑ ↓ + ENTER"
           : nextState === GAME_STATES.PLAY
-            ? "WASD/ARROWS MOVE • SPACE/CLICK VESSEL ALIGN • [/] OR DIAL DRIP TIMING • ESC MENU"
+            ? "WASD MOVE • SPACE/CLICK VESSEL OR GATE • [/] DRIP • ESC MENU"
             : "CLICK BACK OR PRESS ESC FOR MAIN MENU";
     }
 
@@ -3914,6 +4325,11 @@ const GameEngine = {
         onBeat ? "#67e8f9" : PALETTE.particleGreen
       );
 
+      const linkedGate = this.findGateForVessel(vessel.id);
+      if (linkedGate) {
+        this.openGate(linkedGate, "aligned", linkedGate.alignOpenDuration);
+      }
+
       let alignedCount = 0;
       for (const v of gameState.entities.clepsydraVessels) {
         if (v.isAligned) alignedCount += 1;
@@ -3923,6 +4339,9 @@ const GameEngine = {
       if (alignedCount === gameState.entities.clepsydraVessels.length) {
         this.addScore(300);
         gameState.entities.circuitResetTimer = 3.0;
+        for (const g of gameState.entities.gates) {
+          this.openGate(g, "circuit", 6.0);
+        }
         this.spawnClickBurst(495, 266, "CIRCUIT COMPLETE +300", "#a7f3d0");
       }
 
@@ -3946,6 +4365,44 @@ const GameEngine = {
     this.spawnClickBurst(fx, fy, hint, PALETTE.collisionCoral);
     this.syncUiState();
     return false;
+  },
+
+  /**
+   * Aligns nearest vessel OR interacts with nearest gate depending on explorer proximity.
+   */
+  interactNearestObject() {
+    if (gameState.currentState !== GAME_STATES.PLAY) return false;
+    const player = gameState.entities.player;
+
+    let bestGate = null;
+    let bestGateDist = Infinity;
+    for (const gate of gameState.entities.gates) {
+      const dist = Math.hypot(player.x - gate.x, player.y - gate.y);
+      if (dist <= 66 && dist < bestGateDist) {
+        bestGate = gate;
+        bestGateDist = dist;
+      }
+    }
+
+    let bestVessel = null;
+    let bestVesselDist = Infinity;
+    for (const vessel of gameState.entities.clepsydraVessels) {
+      const dist = Math.hypot(player.x - vessel.x, player.y - vessel.y);
+      if (dist <= 76 && (!vessel.isAligned || !bestVessel)) {
+        if (!vessel.isAligned && (bestVessel === null || bestVessel.isAligned || dist < bestVesselDist)) {
+          bestVessel = vessel;
+          bestVesselDist = dist;
+        } else if (vessel.isAligned && bestVessel === null && dist < bestVesselDist) {
+          bestVessel = vessel;
+          bestVesselDist = dist;
+        }
+      }
+    }
+
+    if (bestGate && (!bestVessel || bestGateDist <= bestVesselDist)) {
+      return this.interactWithGate(bestGate, { x: bestGate.x, y: bestGate.y - 10 });
+    }
+    return this.attemptNearestVesselAlignment();
   },
 
   /**
@@ -4102,6 +4559,11 @@ const GameEngine = {
           vessel.matchBurstRadius = vessel.width * 0.52;
           vessel.surfaceRippleAlpha = 0.95;
           vessel.surfaceRippleWidth = 4;
+
+          const matchedGate = this.findGateForVessel(vessel.id);
+          if (matchedGate) {
+            this.openGate(matchedGate, "matched", matchedGate.matchOpenDuration);
+          }
         }
 
         const targetProgress = nowMatched ? 1 : 0;
@@ -4217,6 +4679,65 @@ const GameEngine = {
   /**
    * Updates obstacle animations, cooldowns, and collision spark particles.
    */
+  /**
+   * Animates gate open/close leaves, timed opening countdowns, automatic closing,
+   * player proximity prompts, and open-gate traversal bonuses.
+   */
+  updateGates(deltaTime) {
+    const player = gameState.entities.player;
+    const isPlaying = gameState.currentState === GAME_STATES.PLAY;
+    let openCount = 0;
+
+    for (const gate of gameState.entities.gates) {
+      const hoverTarget = gate.isHovered ? 1 : 0;
+      gate.hoverGlow += (hoverTarget - gate.hoverGlow) * (1 - Math.exp(-12 * deltaTime));
+      gate.hitFlash = Math.max(0, gate.hitFlash - deltaTime * 2.2);
+      gate.pulseFlash = Math.max(0, gate.pulseFlash - deltaTime * 1.8);
+      gate.tetherFlash = Math.max(0, gate.tetherFlash - deltaTime * 1.1);
+      gate.cooldown = Math.max(0, gate.cooldown - deltaTime);
+
+      const distToPlayer = player ? Math.hypot(player.x - gate.x, player.y - gate.y) : Infinity;
+      gate.isProximityTarget = isPlaying && distToPlayer <= 66;
+
+      if (gate.isOpen) {
+        gate.openTimer = Math.max(0, gate.openTimer - deltaTime);
+        gate.closingWarning = gate.openTimer <= 2.2;
+        if (gate.openTimer <= 0) {
+          this.closeGate(gate, false);
+        } else {
+          openCount += 1;
+        }
+      }
+
+      const targetOpen = gate.isOpen ? 1 : 0;
+      gate.openProgress += (targetOpen - gate.openProgress) * (1 - Math.exp(-8.5 * deltaTime));
+
+      // Detect clean traversal through an open gate for racing passage reward
+      if (isPlaying && player && gate.isOpen && gate.openProgress >= 0.45) {
+        const dx = player.x - gate.x;
+        const dy = player.y - gate.y;
+        const forwardDist = Math.abs(dx * gate.dirX + dy * gate.dirY);
+        const perpDist = Math.abs(dx * gate.perpX + dy * gate.perpY);
+        if (forwardDist <= 12 && perpDist <= gate.halfSpan) {
+          if (!gate.playerInside && !gate.passAwarded) {
+            gate.passAwarded = true;
+            gate.passCount += 1;
+            player.boostTimer = 1.25;
+            this.addScore(100);
+            this.spawnClickBurst(gate.x, gate.y - 16, "GATE PASS +100", PALETTE.cyanBright);
+          }
+          gate.playerInside = true;
+        } else if (forwardDist > 16) {
+          gate.playerInside = false;
+        }
+      } else {
+        gate.playerInside = false;
+      }
+    }
+
+    gameState.entities.openGatesCount = openCount;
+  },
+
   updateObstaclesAndSparks(deltaTime) {
     for (const obs of gameState.entities.obstacles) {
       obs.hitFlash = Math.max(0, obs.hitFlash - deltaTime * 2.4);
@@ -4259,9 +4780,11 @@ const GameEngine = {
     }
 
     if (gameState.currentState === GAME_STATES.PLAY) {
+      player.boostTimer = Math.max(0, (player.boostTimer || 0) - deltaTime);
+      const effectiveMaxSpeed = player.maxSpeed * (player.boostTimer > 0 ? 1.18 : 1);
       const inputVec = this.getMovementInput();
-      const targetVx = inputVec ? inputVec.x * player.maxSpeed : 0;
-      const targetVy = inputVec ? inputVec.y * player.maxSpeed : 0;
+      const targetVx = inputVec ? inputVec.x * effectiveMaxSpeed : 0;
+      const targetVy = inputVec ? inputVec.y * effectiveMaxSpeed : 0;
 
       // Smooth exponential acceleration & deceleration
       const accelRate = inputVec ? 11.5 : 13.0;
@@ -4319,6 +4842,47 @@ const GameEngine = {
             player.collisionFlash = Math.max(player.collisionFlash, 0.7);
             vessel.surfaceRippleAlpha = Math.max(vessel.surfaceRippleAlpha, 0.65);
             vessel.surfaceRippleWidth = Math.max(vessel.surfaceRippleWidth, 3);
+          }
+        }
+
+        // 2b. Player vs. Closed Clepsydra Gates (solid barrier until opened by alignment)
+        for (const gate of gameState.entities.gates) {
+          if (gate.isOpen && gate.openProgress >= 0.45) continue;
+
+          const dx = player.x - gate.x;
+          const dy = player.y - gate.y;
+          const perpProj = Math.max(
+            -gate.halfSpan,
+            Math.min(gate.halfSpan, dx * gate.perpX + dy * gate.perpY)
+          );
+          const closestX = gate.x + gate.perpX * perpProj;
+          const closestY = gate.y + gate.perpY * perpProj;
+          const res = this.resolveCircleCollision(
+            player,
+            closestX,
+            closestY,
+            gate.thickness * 0.55,
+            0.42
+          );
+          if (res.collided) {
+            player.collisionFlash = 1;
+            gate.hitFlash = 1;
+            gate.tetherFlash = 1;
+            if (gate.cooldown <= 0) {
+              gate.cooldown = 0.45;
+              player.collisionCount += 1;
+              this.spawnCollisionSparks(
+                res.contactX,
+                res.contactY,
+                res.nx,
+                res.ny,
+                7,
+                PALETTE.collisionCoral
+              );
+              const linkedVessel = this.getGateLinkedVessel(gate);
+              const hint = linkedVessel ? `ALIGN ${linkedVessel.label}` : "GATE LOCKED";
+              this.spawnClickBurst(gate.x, gate.y - 16, hint, PALETTE.collisionCoral);
+            }
           }
         }
 
@@ -4551,6 +5115,7 @@ const GameEngine = {
     this.updateDripTiming(deltaTime);
     this.updateSiphons(deltaTime);
     this.updateClepsydraVessels(deltaTime);
+    this.updateGates(deltaTime);
     this.updateObstaclesAndSparks(deltaTime);
     this.updatePlayer(deltaTime);
     this.updateClickFeedback(deltaTime);
@@ -4783,6 +5348,20 @@ function findDripControlAtPoint(point) {
   return "preset";
 }
 
+function findGateAtPoint(point) {
+  if (!point) return null;
+  for (const gate of gameState.entities.gates) {
+    const dx = point.x - gate.x;
+    const dy = point.y - gate.y;
+    const forwardDist = Math.abs(dx * gate.dirX + dy * gate.dirY);
+    const perpDist = Math.abs(dx * gate.perpX + dy * gate.perpY);
+    if (forwardDist <= 22 && perpDist <= gate.halfSpan + 10) {
+      return gate;
+    }
+  }
+  return null;
+}
+
 function handleCanvasPointerMove(event) {
   if (gameState.currentState !== GAME_STATES.PLAY) {
     handleCanvasPointerLeave();
@@ -4806,12 +5385,19 @@ function handleCanvasPointerMove(event) {
   gameState.dripTiming.dialButtonHover = hoveredDripControl;
 
   const hoveredVessel = hoveredDripControl ? null : findVesselAtPoint(point);
-  const hoveredSiphon = !hoveredDripControl && !hoveredVessel ? findSiphonAtPoint(point) : null;
+  const hoveredGate = !hoveredDripControl && !hoveredVessel ? findGateAtPoint(point) : null;
+  const hoveredSiphon =
+    !hoveredDripControl && !hoveredVessel && !hoveredGate ? findSiphonAtPoint(point) : null;
   const hoveredNode =
-    !hoveredDripControl && !hoveredVessel && !hoveredSiphon ? findNodeAtPoint(point) : null;
+    !hoveredDripControl && !hoveredVessel && !hoveredGate && !hoveredSiphon
+      ? findNodeAtPoint(point)
+      : null;
 
   for (const vessel of gameState.entities.clepsydraVessels) {
     vessel.isHovered = vessel === hoveredVessel;
+  }
+  for (const gate of gameState.entities.gates) {
+    gate.isHovered = gate === hoveredGate;
   }
   for (const siphon of gameState.environment.siphons) {
     siphon.isHovered = siphon === hoveredSiphon;
@@ -4821,11 +5407,13 @@ function handleCanvasPointerMove(event) {
     ? "drip-dial"
     : hoveredVessel
       ? "vessel"
-      : hoveredSiphon
-        ? "siphon"
-        : hoveredNode
-          ? "node"
-          : null;
+      : hoveredGate
+        ? "gate"
+        : hoveredSiphon
+          ? "siphon"
+          : hoveredNode
+            ? "node"
+            : null;
 
   if (CanvasRenderer.canvas) {
     CanvasRenderer.canvas.style.cursor = ptr.hoverType ? "pointer" : "default";
@@ -4863,6 +5451,12 @@ function handleCanvasPointerDown(event) {
     return;
   }
 
+  const clickedGate = findGateAtPoint(point);
+  if (clickedGate) {
+    GameEngine.interactWithGate(clickedGate, point);
+    return;
+  }
+
   const clickedSiphon = findSiphonAtPoint(point);
   if (clickedSiphon) {
     GameEngine.triggerSiphonClick(clickedSiphon, point);
@@ -4882,6 +5476,9 @@ function handleCanvasPointerDown(event) {
 function handleCanvasPointerLeave() {
   for (const vessel of gameState.entities.clepsydraVessels) {
     vessel.isHovered = false;
+  }
+  for (const gate of gameState.entities.gates) {
+    gate.isHovered = false;
   }
   for (const siphon of gameState.environment.siphons) {
     siphon.isHovered = false;
@@ -4943,7 +5540,7 @@ function handleKeyDown(event) {
       event.key === "E"
     ) {
       event.preventDefault();
-      GameEngine.attemptNearestVesselAlignment();
+      GameEngine.interactNearestObject();
       return;
     }
     if (

@@ -1,6 +1,6 @@
 # Hyphae Network Clepsydra
 
-**Phase 17 — Clepsydra Alignment & Water Drip Mechanics**
+**Phase 18 — Gate Opening & Closing Mechanics**
 
 A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal grove.
 
@@ -8,7 +8,7 @@ A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal g
 
 - `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, Track View dock (`LEVEL`, `ALIGNED`, `SCORE`, `TIMER`, and `DRIP TIMING`), and menu/selection/instruction screens.
 - `style.css` — Dark green, brown, and cyan subterranean fungal theme with glowing borders, smooth button hover animations, and responsive `1000:600` layout scaling.
-- `main.js` — `GameEngine` and `CanvasRenderer` rendering the underground fungal grove, interconnected hyphae pathways, clickable water-drip siphon pipes, interactive cyan/blue clepsydra vessels, collision detection, explorer animations, interactive clepsydra alignment mechanics, and synchronized water drip mechanics.
+- `main.js` — `GameEngine` and `CanvasRenderer` rendering the underground fungal grove, interconnected hyphae pathways, clickable water-drip siphon pipes, interactive cyan/blue clepsydra vessels, collision detection, explorer animations, interactive clepsydra alignment mechanics, synchronized water drip mechanics, and animated clepsydra pathway gates.
 - `readme.md` — Project overview, structure, and status.
 
 ## Running Locally
@@ -28,3 +28,4 @@ npx serve .
 - [x] Keyboard (`Arrow`/`WASD`) + mouse controls and collision detection with overlap prevention
 - [x] Clepsydra vessel alignment mechanics (mouse click & `Space`/`E` proximity alignment, `+150` / `+225` beat bonus, `+300` circuit completion, `-25` misalignment feedback)
 - [x] Automatic water drip mechanics, adjustable drip timing (`0.50x–2.00x` via HUD buttons, canvas dial, or `[`/`]` keys), capillary water flow animations, and timing-based vessel filling & visual cadence feedback
+- [x] Animated pathway gates with timed opening on water-level match/alignment, automatic closing countdowns, player traversal/toggle interaction, and open/closed barrier states
