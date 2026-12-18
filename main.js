@@ -1,10 +1,10 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 11: Fantasy Fungal Explorer Player Character
- * Adds an animated bioluminescent fantasy fungal explorer placed on the
- * interconnected hyphae pathways with idle & running animations, smooth
- * movement, glowing spore trail effects, and optional WASD/Arrow steering.
+ * Hyphae Network Clepsydra — Phase 12: Keyboard Controls & Boundary Restrictions
+ * Implements responsive Arrow & WASD keyboard controls with smooth 2D
+ * acceleration/deceleration, strict hyphae pathway boundary restrictions,
+ * and canvas-bounds clamping so the fungal explorer moves smoothly without errors.
  */
 
 const GAME_CONFIG = {
@@ -12,6 +12,12 @@ const GAME_CONFIG = {
   logicalHeight: 600,
   maxDpr: 2,
   maxDeltaSeconds: 0.1,
+  playerBounds: {
+    minX: 24,
+    maxX: 976,
+    minY: 42,
+    maxY: 576,
+  },
 };
 
 const GAME_STATES = Object.freeze({
@@ -431,6 +437,114 @@ function buildTrackNetwork() {
 const TRACK_NETWORK = buildTrackNetwork();
 
 /**
+ * Precomputed 2D polyline corridors for fast, exact hyphae path boundary restrictions.
+ */
+function buildPathCorridors() {
+  const capsules = [];
+  const steps = 24;
+
+  for (const seg of ALL_PATHWAY_SEGMENTS) {
+    const allowedRadius = seg.width * 0.44;
+    let prev = getCubicBezierPoint(seg, 0);
+    for (let i = 1; i <= steps; i++) {
+      const next = getCubicBezierPoint(seg, i / steps);
+      const dx = next.x - prev.x;
+      const dy = next.y - prev.y;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq > 0.0001) {
+        capsules.push({
+          ax: prev.x,
+          ay: prev.y,
+          dx,
+          dy,
+          lenSq,
+          radius: allowedRadius,
+        });
+      }
+      prev = next;
+    }
+  }
+
+  return capsules;
+}
+
+const PATH_CORRIDORS = buildPathCorridors();
+
+/**
+ * Clamps world coordinates strictly inside the visible 1000x600 canvas margins.
+ */
+function clampToCanvas(x, y) {
+  const { minX, maxX, minY, maxY } = GAME_CONFIG.playerBounds;
+  return {
+    x: Math.max(minX, Math.min(maxX, x)),
+    y: Math.max(minY, Math.min(maxY, y)),
+    clamped: x < minX || x > maxX || y < minY || y > maxY,
+  };
+}
+
+/**
+ * Restricts a candidate (x, y) position to stay within the glowing hyphae pathways
+ * and junction hubs, projecting smoothly back onto the nearest path edge if outside.
+ */
+function constrainToHyphaePath(x, y) {
+  let bestDistToCenter = Infinity;
+  let bestClearance = Infinity;
+  let bestClosestX = x;
+  let bestClosestY = y;
+  let bestAllowedRadius = 12;
+
+  for (const cap of PATH_CORRIDORS) {
+    const t = Math.max(
+      0,
+      Math.min(1, ((x - cap.ax) * cap.dx + (y - cap.ay) * cap.dy) / cap.lenSq)
+    );
+    const cx = cap.ax + cap.dx * t;
+    const cy = cap.ay + cap.dy * t;
+    const dist = Math.hypot(x - cx, y - cy);
+    const clearance = dist - cap.radius;
+
+    if (clearance < bestClearance) {
+      bestClearance = clearance;
+      bestDistToCenter = dist;
+      bestClosestX = cx;
+      bestClosestY = cy;
+      bestAllowedRadius = cap.radius;
+    }
+  }
+
+  for (const node of NETWORK_NODES) {
+    if (node.radius <= 0) continue;
+    const dist = Math.hypot(x - node.x, y - node.y);
+    const allowed = node.radius + 2;
+    const clearance = dist - allowed;
+
+    if (clearance < bestClearance) {
+      bestClearance = clearance;
+      bestDistToCenter = dist;
+      bestClosestX = node.x;
+      bestClosestY = node.y;
+      bestAllowedRadius = allowed;
+    }
+  }
+
+  if (bestClearance <= 0.001) {
+    return { x, y, hitBoundary: false, normalX: 0, normalY: 0 };
+  }
+
+  const invDist = bestDistToCenter > 0.0001 ? 1 / bestDistToCenter : 0;
+  const nx = (x - bestClosestX) * invDist;
+  const ny = (y - bestClosestY) * invDist;
+
+  return {
+    x: bestClosestX + nx * bestAllowedRadius,
+    y: bestClosestY + ny * bestAllowedRadius,
+    hitBoundary: true,
+    normalX: nx,
+    normalY: ny,
+  };
+}
+
+/**
  * Curated hyphae exploration loop showcasing both outer circuit and inner branches.
  */
 const EXPLORER_TOUR = [
@@ -470,20 +584,22 @@ function createFungalExplorer() {
   return {
     x: startSample.x,
     y: startSample.y,
+    vx: 0,
+    vy: 0,
     segmentId: "M4",
     dist: 0,
     dir: 1,
     angle: startSample.angle,
     facing: -1,
     speed: 0,
-    maxSpeed: 108,
+    maxSpeed: 126,
     animState: "idle", // "idle" | "running"
     runBlend: 0,
     runCycle: 0,
     idleTime: 0,
     tourIndex: 0,
     pauseTimer: 1.2,
-    manualCooldown: 0,
+    boundaryFlash: 0,
     trailSpawnTimer: 0,
     trailParticles,
   };
@@ -726,13 +842,14 @@ const gameState = {
       mainSegments: MAIN_CIRCUIT_SEGMENTS,
       branchSegments: BRANCH_ROUTE_SEGMENTS,
       network: TRACK_NETWORK,
+      corridors: PATH_CORRIDORS,
     },
     clepsydraVessels: createClepsydraVessels(),
     matchedVesselsCount: 0,
     spores: [],
   },
   input: {
-    heldKeys: new Set(),
+    heldDirections: new Set(),
   },
 };
 
@@ -1968,6 +2085,16 @@ const CanvasRenderer = {
     ctx.ellipse(x, y + 1, auraRadius, auraRadius * 0.48, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    if (player.boundaryFlash > 0.02) {
+      ctx.globalAlpha = player.boundaryFlash * 0.65;
+      ctx.strokeStyle = PALETTE.cyanBright;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 1, 14, 6.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
     ctx.fillStyle = "rgba(2, 8, 7, 0.68)";
     ctx.beginPath();
     ctx.ellipse(x, y + 1, 9.5 - runBlend * 1.2, 4, 0, 0, Math.PI * 2);
@@ -2277,11 +2404,14 @@ const GameEngine = {
 
   setState(nextState, moveFocus = true) {
     if (!domRefs.screens[nextState]) return;
+    const prevState = gameState.currentState;
     gameState.currentState = nextState;
 
     if (nextState !== GAME_STATES.PLAY) {
       handleCanvasPointerLeave();
-      gameState.input.heldKeys.clear();
+      gameState.input.heldDirections.clear();
+    } else if (prevState === GAME_STATES.MENU) {
+      gameState.entities.player = createFungalExplorer();
     }
 
     if (domRefs.overlay) {
@@ -2550,13 +2680,13 @@ const GameEngine = {
     if (gameState.currentState !== GAME_STATES.PLAY) {
       return null;
     }
-    const keys = gameState.input.heldKeys;
+    const dirs = gameState.input.heldDirections;
     let ix = 0;
     let iy = 0;
-    if (keys.has("ArrowLeft") || keys.has("a") || keys.has("A")) ix -= 1;
-    if (keys.has("ArrowRight") || keys.has("d") || keys.has("D")) ix += 1;
-    if (keys.has("ArrowUp") || keys.has("w") || keys.has("W")) iy -= 1;
-    if (keys.has("ArrowDown") || keys.has("s") || keys.has("S")) iy += 1;
+    if (dirs.has("left")) ix -= 1;
+    if (dirs.has("right")) ix += 1;
+    if (dirs.has("up")) iy -= 1;
+    if (dirs.has("down")) iy += 1;
 
     if (ix === 0 && iy === 0) return null;
     const len = Math.hypot(ix, iy);
@@ -2564,108 +2694,111 @@ const GameEngine = {
   },
 
   /**
-   * Picks the connected hyphae segment whose outgoing direction best aligns with input.
-   */
-  chooseBranchAtNode(nodeId, inputVec, currentSegmentId) {
-    const links = TRACK_NETWORK.nodeLinks[nodeId] || [];
-    if (!links.length) return null;
-
-    let best = null;
-    let bestDot = -Infinity;
-    for (const link of links) {
-      const dot =
-        Math.cos(link.exitAngle) * inputVec.x + Math.sin(link.exitAngle) * inputVec.y;
-      const penalty = link.segmentId === currentSegmentId ? -0.15 : 0;
-      if (dot + penalty > bestDot) {
-        bestDot = dot + penalty;
-        best = link;
-      }
-    }
-
-    // Require intentional alignment so explorer doesn't bounce backward unexpectedly
-    return bestDot > 0.2 ? best : null;
-  },
-
-  /**
-   * Smoothly advances the fantasy fungal explorer along the hyphae pathways,
-   * blending idle/running animations and emitting glowing spore trail motes.
+   * Smoothly updates the fantasy fungal explorer:
+   * - In PLAY mode: responsive WASD & Arrow 2D movement with smooth damping,
+   *   strict hyphae pathway corridor restriction (with smooth wall sliding),
+   *   and explicit 1000x600 canvas boundary clamping.
+   * - On background screens: gentle autonomous hyphae circuit patrol.
    */
   updatePlayer(deltaTime) {
     const player = gameState.entities.player;
     if (!player) return;
 
-    const segEntry = TRACK_NETWORK.segmentMap[player.segmentId];
-    if (!segEntry) return;
+    player.boundaryFlash = Math.max(0, player.boundaryFlash - deltaTime * 2.8);
 
-    const inputVec = this.getMovementInput();
-    let desiredSpeed = 0;
+    if (gameState.currentState === GAME_STATES.PLAY) {
+      const inputVec = this.getMovementInput();
+      const targetVx = inputVec ? inputVec.x * player.maxSpeed : 0;
+      const targetVy = inputVec ? inputVec.y * player.maxSpeed : 0;
 
-    if (inputVec) {
-      player.manualCooldown = 2.6;
-      player.pauseTimer = 0;
+      // Smooth exponential acceleration & deceleration
+      const accelRate = inputVec ? 11.5 : 13.0;
+      const blend = 1 - Math.exp(-accelRate * deltaTime);
+      player.vx += (targetVx - player.vx) * blend;
+      player.vy += (targetVy - player.vy) * blend;
 
-      const curSample = sampleSegmentLut(segEntry.lut, player.dist);
-      const tx = Math.cos(curSample.angle);
-      const ty = Math.sin(curSample.angle);
-      const projection = tx * inputVec.x + ty * inputVec.y;
-
-      if (Math.abs(projection) > 0.12) {
-        player.dir = projection >= 0 ? 1 : -1;
-        desiredSpeed = player.maxSpeed * Math.min(1, Math.abs(projection) + 0.35);
+      if (!inputVec && Math.hypot(player.vx, player.vy) < 3) {
+        player.vx = 0;
+        player.vy = 0;
       }
 
-      // Allow switching onto a better-aligned branch if right at a node
-      const atStart = player.dist <= 2 && player.dir < 0;
-      const atEnd = player.dist >= segEntry.lut.totalLength - 2 && player.dir > 0;
-      if (atStart || atEnd) {
-        const nodeId = atStart ? segEntry.config.from : segEntry.config.to;
-        const chosen = this.chooseBranchAtNode(nodeId, inputVec, player.segmentId);
-        if (chosen) {
-          const nextSeg = TRACK_NETWORK.segmentMap[chosen.segmentId];
-          player.segmentId = chosen.segmentId;
-          player.dir = chosen.dir;
-          player.dist = chosen.dir === 1 ? 2 : nextSeg.lut.totalLength - 2;
-        } else {
-          desiredSpeed = 0;
+      // Candidate position clamped strictly within canvas bounds first
+      const rawX = player.x + player.vx * deltaTime;
+      const rawY = player.y + player.vy * deltaTime;
+      const canvasClamped = clampToCanvas(rawX, rawY);
+
+      // Constrain strictly inside the glowing hyphae pathways & junction hubs
+      const pathConstrained = constrainToHyphaePath(canvasClamped.x, canvasClamped.y);
+      const finalClamped = clampToCanvas(pathConstrained.x, pathConstrained.y);
+
+      player.x = finalClamped.x;
+      player.y = finalClamped.y;
+
+      // Smooth wall-sliding: strip outward normal velocity when touching a path boundary
+      if (pathConstrained.hitBoundary) {
+        const vDotN =
+          player.vx * pathConstrained.normalX + player.vy * pathConstrained.normalY;
+        if (vDotN > 0) {
+          player.vx -= vDotN * pathConstrained.normalX;
+          player.vy -= vDotN * pathConstrained.normalY;
+        }
+        if (inputVec) {
+          player.boundaryFlash = Math.max(player.boundaryFlash, 0.75);
         }
       }
-    } else if (player.manualCooldown > 0) {
-      player.manualCooldown = Math.max(0, player.manualCooldown - deltaTime);
-      desiredSpeed = 0;
-    } else if (player.pauseTimer > 0) {
-      player.pauseTimer = Math.max(0, player.pauseTimer - deltaTime);
-      desiredSpeed = 0;
-    } else {
-      // Smooth autonomous patrol across main circuit & branching hyphae routes
-      const tourStep = EXPLORER_TOUR[player.tourIndex];
-      player.segmentId = tourStep.segmentId;
-      player.dir = tourStep.dir;
-
-      const remaining =
-        player.dir === 1 ? segEntry.lut.totalLength - player.dist : player.dist;
-
-      if (tourStep.pauseAtEnd > 0 && remaining < 28) {
-        desiredSpeed = Math.max(26, (remaining / 28) * player.maxSpeed);
-      } else {
-        desiredSpeed = player.maxSpeed * 0.92;
+      if (canvasClamped.clamped || finalClamped.clamped) {
+        if (finalClamped.x <= GAME_CONFIG.playerBounds.minX || finalClamped.x >= GAME_CONFIG.playerBounds.maxX) {
+          player.vx = 0;
+        }
+        if (finalClamped.y <= GAME_CONFIG.playerBounds.minY || finalClamped.y >= GAME_CONFIG.playerBounds.maxY) {
+          player.vy = 0;
+        }
+        player.boundaryFlash = 1;
       }
-    }
 
-    // Smooth acceleration & deceleration for fluid movement
-    const accelRate = desiredSpeed > player.speed ? 6.5 : 8.5;
-    player.speed += (desiredSpeed - player.speed) * (1 - Math.exp(-accelRate * deltaTime));
-    if (desiredSpeed === 0 && player.speed < 2) {
-      player.speed = 0;
-    }
+      player.speed = Math.hypot(player.vx, player.vy);
+      if (Math.abs(player.vx) > 6) {
+        player.facing = player.vx >= 0 ? 1 : -1;
+      } else if (inputVec && Math.abs(inputVec.x) > 0.1) {
+        player.facing = inputVec.x >= 0 ? 1 : -1;
+      }
+    } else {
+      // Gentle showcase patrol on Menu / Level Select / Instructions screens
+      const segEntry = TRACK_NETWORK.segmentMap[player.segmentId];
+      if (!segEntry) return;
 
-    // Advance along current segment LUT
-    const activeSeg = TRACK_NETWORK.segmentMap[player.segmentId];
-    player.dist += player.dir * player.speed * deltaTime;
+      let desiredSpeed = 0;
+      if (player.pauseTimer > 0) {
+        player.pauseTimer = Math.max(0, player.pauseTimer - deltaTime);
+        desiredSpeed = 0;
+      } else {
+        const tourStep = EXPLORER_TOUR[player.tourIndex];
+        player.segmentId = tourStep.segmentId;
+        player.dir = tourStep.dir;
 
-    if (!inputVec && player.manualCooldown <= 0 && player.pauseTimer <= 0) {
+        const remaining =
+          player.dir === 1 ? segEntry.lut.totalLength - player.dist : player.dist;
+
+        if (tourStep.pauseAtEnd > 0 && remaining < 28) {
+          desiredSpeed = Math.max(26, (remaining / 28) * 104);
+        } else {
+          desiredSpeed = 98;
+        }
+      }
+
+      const accelRate = desiredSpeed > player.speed ? 6.5 : 8.5;
+      player.speed += (desiredSpeed - player.speed) * (1 - Math.exp(-accelRate * deltaTime));
+      if (desiredSpeed === 0 && player.speed < 2) {
+        player.speed = 0;
+      }
+
+      const activeSeg = TRACK_NETWORK.segmentMap[player.segmentId];
+      player.dist += player.dir * player.speed * deltaTime;
+
       if (
-        (player.dir === 1 && player.dist >= activeSeg.lut.totalLength) ||
-        (player.dir === -1 && player.dist <= 0)
+        player.pauseTimer <= 0 &&
+        ((player.dir === 1 && player.dist >= activeSeg.lut.totalLength) ||
+          (player.dir === -1 && player.dist <= 0))
       ) {
         const finishedStep = EXPLORER_TOUR[player.tourIndex];
         player.tourIndex = (player.tourIndex + 1) % EXPLORER_TOUR.length;
@@ -2680,61 +2813,20 @@ const GameEngine = {
           player.speed = 0;
         }
       }
-    } else {
-      // Clamp manual movement cleanly to segment ends (with seamless junction continuation)
-      if (player.dist >= activeSeg.lut.totalLength) {
-        if (inputVec) {
-          const chosen = this.chooseBranchAtNode(
-            activeSeg.config.to,
-            inputVec,
-            player.segmentId
-          );
-          if (chosen) {
-            const nextSeg = TRACK_NETWORK.segmentMap[chosen.segmentId];
-            player.segmentId = chosen.segmentId;
-            player.dir = chosen.dir;
-            player.dist = chosen.dir === 1 ? 1 : nextSeg.lut.totalLength - 1;
-          } else {
-            player.dist = activeSeg.lut.totalLength;
-            player.speed = 0;
-          }
-        } else {
-          player.dist = activeSeg.lut.totalLength;
-          player.speed = 0;
-        }
-      } else if (player.dist <= 0) {
-        if (inputVec) {
-          const chosen = this.chooseBranchAtNode(
-            activeSeg.config.from,
-            inputVec,
-            player.segmentId
-          );
-          if (chosen) {
-            const nextSeg = TRACK_NETWORK.segmentMap[chosen.segmentId];
-            player.segmentId = chosen.segmentId;
-            player.dir = chosen.dir;
-            player.dist = chosen.dir === 1 ? 1 : nextSeg.lut.totalLength - 1;
-          } else {
-            player.dist = 0;
-            player.speed = 0;
-          }
-        } else {
-          player.dist = 0;
-          player.speed = 0;
-        }
+
+      const finalSeg = TRACK_NETWORK.segmentMap[player.segmentId];
+      const sample = sampleSegmentLut(finalSeg.lut, player.dist);
+      const clamped = clampToCanvas(sample.x, sample.y);
+      player.x = clamped.x;
+      player.y = clamped.y;
+      player.angle = player.dir === 1 ? sample.angle : sample.angle + Math.PI;
+      player.vx = Math.cos(player.angle) * player.speed;
+      player.vy = Math.sin(player.angle) * player.speed;
+
+      const moveCos = Math.cos(player.angle);
+      if (Math.abs(moveCos) > 0.12) {
+        player.facing = moveCos >= 0 ? 1 : -1;
       }
-    }
-
-    // Update world coordinates, facing, and animation state
-    const finalSeg = TRACK_NETWORK.segmentMap[player.segmentId];
-    const sample = sampleSegmentLut(finalSeg.lut, player.dist);
-    player.x = sample.x;
-    player.y = sample.y;
-    player.angle = player.dir === 1 ? sample.angle : sample.angle + Math.PI;
-
-    const moveCos = Math.cos(player.angle);
-    if (Math.abs(moveCos) > 0.12) {
-      player.facing = moveCos >= 0 ? 1 : -1;
     }
 
     const isRunning = player.speed > 14;
@@ -2743,7 +2835,9 @@ const GameEngine = {
     player.runBlend += (targetBlend - player.runBlend) * (1 - Math.exp(-10 * deltaTime));
 
     if (isRunning) {
-      player.runCycle = (player.runCycle + deltaTime * (7.5 + (player.speed / player.maxSpeed) * 5.5)) % (Math.PI * 2);
+      player.runCycle =
+        (player.runCycle + deltaTime * (7.5 + (player.speed / player.maxSpeed) * 5.5)) %
+        (Math.PI * 2);
     } else {
       player.idleTime += deltaTime;
     }
@@ -2978,20 +3072,28 @@ function handleCanvasPointerLeave() {
   }
 }
 
-const MOVEMENT_KEYS = new Set([
-  "w",
-  "a",
-  "s",
-  "d",
-  "W",
-  "A",
-  "S",
-  "D",
-  "ArrowUp",
-  "ArrowDown",
-  "ArrowLeft",
-  "ArrowRight",
-]);
+const KEY_TO_DIRECTION = {
+  ArrowUp: "up",
+  KeyW: "up",
+  w: "up",
+  ArrowDown: "down",
+  KeyS: "down",
+  s: "down",
+  ArrowLeft: "left",
+  KeyA: "left",
+  a: "left",
+  ArrowRight: "right",
+  KeyD: "right",
+  d: "right",
+};
+
+function getMovementDirection(event) {
+  if (event.code && KEY_TO_DIRECTION[event.code]) {
+    return KEY_TO_DIRECTION[event.code];
+  }
+  const key = typeof event.key === "string" ? event.key : "";
+  return KEY_TO_DIRECTION[key] || KEY_TO_DIRECTION[key.toLowerCase()] || null;
+}
 
 function handleKeyDown(event) {
   const activeSection = domRefs.screens[gameState.currentState];
@@ -3003,9 +3105,10 @@ function handleKeyDown(event) {
     return;
   }
 
-  if (gameState.currentState === GAME_STATES.PLAY && MOVEMENT_KEYS.has(event.key)) {
+  const moveDir = getMovementDirection(event);
+  if (gameState.currentState === GAME_STATES.PLAY && moveDir) {
     event.preventDefault();
-    gameState.input.heldKeys.add(event.key);
+    gameState.input.heldDirections.add(moveDir);
     return;
   }
 
@@ -3027,13 +3130,14 @@ function handleKeyDown(event) {
 }
 
 function handleKeyUp(event) {
-  if (MOVEMENT_KEYS.has(event.key)) {
-    gameState.input.heldKeys.delete(event.key);
+  const moveDir = getMovementDirection(event);
+  if (moveDir) {
+    gameState.input.heldDirections.delete(moveDir);
   }
 }
 
 function handleWindowBlur() {
-  gameState.input.heldKeys.clear();
+  gameState.input.heldDirections.clear();
 }
 
 function handleResize() {
@@ -3044,7 +3148,9 @@ function handleResize() {
 }
 
 function handleVisibilityChange() {
-  if (!document.hidden) {
+  if (document.hidden) {
+    gameState.input.heldDirections.clear();
+  } else {
     gameState.loop.lastTimestamp = performance.now();
   }
 }
