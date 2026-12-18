@@ -1,6 +1,6 @@
 # Hyphae Network Clepsydra
 
-**Phase 27 — Level 3: Amber Spore Forest**
+**Phase 28 — Level 3 Gameplay: Amber Spore Forest**
 
 A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal grove.
 
@@ -36,4 +36,4 @@ npx serve .
 - [x] Level 1 dead-end spurs (`DE1`–`DE3`), cycling dormant spore obstacles (`dormant -> warning -> blooming`), amber/coral warning telegraphs & proximity alerts, and beginner-friendly player collision separation
 - [x] Level 1 completion & progression: victory shockwave & spore burst animation, Final Score & Best Score display, strict Level 2 unlock only upon Level 1 completion, and `Continue to Level 2` progression button
 - [x] Level 2 (`Crystal Siphon Raceway`): glowing crystal underground cavern environment, new twin-crest racing pathways (`R1`–`R6`, `X1`–`X5`), 3 clickable crystal water siphons, timed gate challenges (`+175` rush bonus), moving crystal drone obstacles, adept-tier difficulty scaling, and full playable victory unlocking Sector 03
-- [x] Level 3 (`Amber Spore Forest`): dark amber fungal forest environment, glowing orange mushroom clusters, 7 branching racing pathways (`FB1`–`FB7`), 8 dormant spore obstacles (spurs & active branch forks), 5 patrolling moving spore hazards, faster Master-tier drip/alignment timing, and full playable progression victory
+- [x] Level 3 (`Amber Spore Forest`): dark amber fungal forest environment, glowing orange mushroom clusters, 7 branching racing pathways (`FB1`–`FB7`), 8 dormant spore obstacles (spurs & active branch forks), 5 patrolling moving spore hazards, timed water siphons (`+75` surge window / recharge cooldown), amber color barriers (`-10` bounce hazard), challenging multi-stage gate sequences, and Master-tier completion detection
