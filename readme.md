@@ -1,6 +1,6 @@
 # Hyphae Network Clepsydra
 
-**Phase 22 — Playable Level 1 Gameplay**
+**Phase 23 — Obstacle & Dormant Spore Dead-Ends**
 
 A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal grove.
 
@@ -8,7 +8,7 @@ A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal g
 
 - `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, Track View dock (`LEVEL`, `ALIGNED`, `SCORE`, `TIMER`, `DRIP TIMING`, `Restart`), menu/selection/instruction screens, and the Level Complete summary screen.
 - `style.css` — Dark green, brown, and cyan subterranean fungal theme with glowing borders, smooth button hover animations, and responsive `1000:600` layout scaling.
-- `main.js` — `GameEngine` and `CanvasRenderer` running the complete playable loop: underground fungal grove, hyphae pathway exploration, water-drip timing challenges, clepsydra vessel level matching & alignment, timed gate unlocking, color-coded barriers, Finish Portal completion (`victory` / `timeout`), and Level 1 tutorial onboarding.
+- `main.js` — `GameEngine` and `CanvasRenderer` running the complete playable loop: underground fungal grove, hyphae pathways & dormant spore dead-end spurs, cycling spore obstacle animations with warning telegraphs, water-drip timing challenges, clepsydra vessel level matching & alignment, timed gate unlocking, color-coded barriers, Finish Portal completion (`victory` / `timeout`), and Level 1 tutorial onboarding.
 - `readme.md` — Project overview, structure, and status.
 
 ## Running Locally
@@ -33,3 +33,4 @@ npx serve .
 - [x] Color-coded barrier system (`Red`, `Amber`, `Cyan`) across inner branches with timed activation, automatic color cycling, player collision/pass responses, multi-layer glow effects, and drip/vessel synchronization
 - [x] Beginner-friendly Level 1 Tutorial Environment (`Spore Hollow`) featuring gentle flow (`75s`, `0.08` tolerance), easy obstacles (`r=6`, `0.28` bounce), route chevrons, siphon station beacons, and a 4-step interactive tutorial guide (`+150` completion bonus)
 - [x] Full playable Level 1 gameplay loop: live countdown timer, water drip beat challenges (`+100` rhythm bonus), Finish Gate completion condition (`+250` clear + time bonus), timeout handling, and Play Again / Next Sector progression
+- [x] Level 1 dead-end spurs (`DE1`–`DE3`), cycling dormant spore obstacles (`dormant -> warning -> blooming`), amber/coral warning telegraphs & proximity alerts, and beginner-friendly player collision separation

@@ -1,12 +1,12 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 22: Playable Level 1 Gameplay
- * Integrates full playable Level 1 gameplay loop: explorer navigation across
- * hyphae pathways, water drip timing challenges & beat-window bonuses,
- * clepsydra vessel level matching & alignment, timed gate unlocking, Finish Portal
- * level completion condition, countdown timer & timeout/victory summary screen,
- * replay & next-sector progression — tuned easy for beginners.
+ * Hyphae Network Clepsydra — Phase 23: Obstacle & Dormant Spore Dead-Ends
+ * Adds dead-end spur pathways off outer circuit junctions, cycling dormant
+ * spore obstacles (dormant -> warning -> blooming -> dormant), terminal
+ * spore-cap seals, player collision detection with beginner-friendly Level 1
+ * knockback, and pulsing amber/coral warning visual effects integrated cleanly
+ * into the playable Level 1 tutorial grove.
  */
 
 const GAME_CONFIG = {
@@ -127,8 +127,14 @@ const LEVELS = [
 ];
 
 /**
- * Interconnected mycelial junction nodes (A-D outer circuit, E central nexus).
+ * Interconnected mycelial junction nodes (A-D outer circuit, E central nexus, DA-DC dead-end caps).
  */
+const DEAD_END_NODES = [
+  { id: "DA", x: 266, y: 88, radius: 15, color: PALETTE.collisionAmber, phase: 0.5, isDeadEnd: true },
+  { id: "DB", x: 724, y: 88, radius: 15, color: PALETTE.collisionAmber, phase: 1.7, isDeadEnd: true },
+  { id: "DC", x: 734, y: 444, radius: 15, color: PALETTE.collisionAmber, phase: 2.6, isDeadEnd: true },
+];
+
 const NETWORK_NODES = [
   { id: "A", x: 185, y: 162, radius: 19, color: PALETTE.glowCyan, phase: 0.2 },
   { id: "B", x: 805, y: 158, radius: 19, color: PALETTE.glowGreen, phase: 1.1 },
@@ -136,6 +142,7 @@ const NETWORK_NODES = [
   { id: "D", x: 165, y: 372, radius: 19, color: PALETTE.glowGreen, phase: 2.9 },
   { id: "E", x: 495, y: 266, radius: 22, color: PALETTE.cyanBright, phase: 0.7 },
   { id: "G", x: 498, y: 410, radius: 0, color: PALETTE.cyanBright, phase: 0 },
+  ...DEAD_END_NODES,
 ];
 
 /**
@@ -159,7 +166,16 @@ const BRANCH_ROUTE_SEGMENTS = [
   { id: "B4", from: "E", to: "C", startX: 495, startY: 266, cp1X: 610, cp1Y: 296, cp2X: 722, cp2Y: 336, endX: 825, endY: 374, tone: "green", width: 24 },
 ];
 
-const ALL_PATHWAY_SEGMENTS = [...MAIN_CIRCUIT_SEGMENTS, ...BRANCH_ROUTE_SEGMENTS];
+/**
+ * Dead-end hyphae spur pathways sealed by dormant & cycling spore obstacles.
+ */
+const DEAD_END_SEGMENTS = [
+  { id: "DE1", from: "A", to: "DA", startX: 185, startY: 162, cp1X: 205, cp1Y: 118, cp2X: 235, cp2Y: 96, endX: 266, endY: 88, tone: "amber", width: 28, isDeadEnd: true },
+  { id: "DE2", from: "B", to: "DB", startX: 805, startY: 158, cp1X: 785, cp1Y: 116, cp2X: 755, cp2Y: 96, endX: 724, endY: 88, tone: "amber", width: 28, isDeadEnd: true },
+  { id: "DE3", from: "C", to: "DC", startX: 825, startY: 374, cp1X: 808, cp1Y: 414, cp2X: 774, cp2Y: 436, endX: 734, endY: 444, tone: "amber", width: 28, isDeadEnd: true },
+];
+
+const ALL_PATHWAY_SEGMENTS = [...MAIN_CIRCUIT_SEGMENTS, ...BRANCH_ROUTE_SEGMENTS, ...DEAD_END_SEGMENTS];
 
 const CEILING_VEINS = [
   { startX: 0, startY: 148, cp1X: 96, cp1Y: 118, cp2X: 145, cp2Y: 156, endX: 185, endY: 162, tone: "green" },
@@ -634,6 +650,24 @@ function buildPathCorridors() {
 
 const PATH_CORRIDORS = buildPathCorridors();
 
+function buildDeadEndZones() {
+  return DEAD_END_SEGMENTS.map((seg) => {
+    const lut = TRACK_NETWORK.segmentMap[seg.id].lut;
+    const mid = sampleSegmentLut(lut, lut.totalLength * 0.55);
+    const tip = sampleSegmentLut(lut, lut.totalLength);
+    return {
+      segmentId: seg.id,
+      midX: mid.x,
+      midY: mid.y,
+      tipX: tip.x,
+      tipY: tip.y,
+      radius: 36,
+    };
+  });
+}
+
+const DEAD_END_ZONES = buildDeadEndZones();
+
 /**
  * Clamps world coordinates strictly inside the visible 1000x600 canvas margins.
  */
@@ -794,6 +828,56 @@ function createObstacles(vessels) {
   }
 
   return obstacles;
+}
+
+/**
+ * Phase 23: Dormant Spore Obstacles cycling through dormant -> warning -> blooming
+ * inside the Level 1 dead-end spurs and terminal spore cul-de-sac caps.
+ */
+const DORMANT_SPORE_SPECS = [
+  { id: "spore-de1-mid", segmentId: "DE1", t: 0.54, kind: "cycling", initialPhase: "dormant", baseRadius: 6.0, bloomRadius: 10.5 },
+  { id: "spore-de1-cap", segmentId: "DE1", t: 0.96, kind: "deadend-cap", initialPhase: "dormant", baseRadius: 8.5, bloomRadius: 10.5 },
+  { id: "spore-de2-mid", segmentId: "DE2", t: 0.54, kind: "cycling", initialPhase: "warning", baseRadius: 6.0, bloomRadius: 10.5 },
+  { id: "spore-de2-cap", segmentId: "DE2", t: 0.96, kind: "deadend-cap", initialPhase: "dormant", baseRadius: 8.5, bloomRadius: 10.5 },
+  { id: "spore-de3-mid", segmentId: "DE3", t: 0.54, kind: "cycling", initialPhase: "dormant", baseRadius: 6.0, bloomRadius: 10.5 },
+  { id: "spore-de3-cap", segmentId: "DE3", t: 0.96, kind: "deadend-cap", initialPhase: "dormant", baseRadius: 8.5, bloomRadius: 10.5 },
+];
+
+const DORMANT_SPORE_CYCLE_CONFIG = Object.freeze({
+  dormant: { duration: 3.0, next: "warning" },
+  warning: { duration: 1.6, next: "blooming" },
+  blooming: { duration: 2.0, next: "dormant" },
+});
+
+function createDormantSporeObstacles() {
+  return DORMANT_SPORE_SPECS.map((spec, idx) => {
+    const segEntry = TRACK_NETWORK.segmentMap[spec.segmentId];
+    const dist = segEntry.lut.totalLength * spec.t;
+    const sample = sampleSegmentLut(segEntry.lut, dist);
+    const phaseState = spec.initialPhase || "dormant";
+    const dur = DORMANT_SPORE_CYCLE_CONFIG[phaseState].duration;
+
+    return {
+      id: spec.id,
+      segmentId: spec.segmentId,
+      kind: spec.kind,
+      x: sample.x,
+      y: sample.y,
+      baseRadius: spec.baseRadius,
+      bloomRadius: spec.bloomRadius,
+      radius: spec.baseRadius,
+      cycleState: phaseState, // "dormant" | "warning" | "blooming"
+      cycleTimer: dur,
+      cycleDuration: dur,
+      bloomProgress: phaseState === "blooming" ? 1 : 0,
+      warningLevel: phaseState === "warning" ? 1 : 0,
+      isPlayerNear: false,
+      hitFlash: 0,
+      wobble: 0,
+      cooldown: 0,
+      phase: idx * 0.95,
+    };
+  });
 }
 
 function createCollisionSparks(count) {
@@ -1310,7 +1394,7 @@ function createGroveParticles(count) {
 const initialVessels = createClepsydraVessels();
 
 const gameState = {
-  phase: "playable-level-1",
+  phase: "dead-end-spores",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -1388,6 +1472,8 @@ const gameState = {
       nodes: NETWORK_NODES,
       mainSegments: MAIN_CIRCUIT_SEGMENTS,
       branchSegments: BRANCH_ROUTE_SEGMENTS,
+      deadEndNodes: DEAD_END_NODES,
+      deadEndSegments: DEAD_END_SEGMENTS,
       network: TRACK_NETWORK,
       corridors: PATH_CORRIDORS,
     },
@@ -1395,6 +1481,8 @@ const gameState = {
     gates: createClepsydraGates(),
     barriers: createColorCodedBarriers(),
     obstacles: createObstacles(initialVessels),
+    dormantSpores: createDormantSporeObstacles(),
+    inDeadEndZone: false,
     matchedVesselsCount: 0,
     alignedVesselsCount: 0,
     openGatesCount: 0,
@@ -1661,8 +1749,9 @@ const CanvasRenderer = {
 
     for (const seg of ALL_PATHWAY_SEGMENTS) {
       traceCurve(bctx, seg);
-      bctx.strokeStyle =
-        seg.tone === "cyan"
+      bctx.strokeStyle = seg.isDeadEnd
+        ? "rgba(245, 158, 11, 0.16)"
+        : seg.tone === "cyan"
           ? "rgba(34, 211, 238, 0.16)"
           : "rgba(74, 222, 128, 0.16)";
       bctx.lineWidth = seg.width + 12;
@@ -1671,8 +1760,9 @@ const CanvasRenderer = {
 
     for (const seg of ALL_PATHWAY_SEGMENTS) {
       traceCurve(bctx, seg);
-      bctx.strokeStyle =
-        seg.tone === "cyan"
+      bctx.strokeStyle = seg.isDeadEnd
+        ? "rgba(245, 158, 11, 0.62)"
+        : seg.tone === "cyan"
           ? "rgba(34, 211, 238, 0.82)"
           : "rgba(74, 222, 128, 0.8)";
       bctx.lineWidth = seg.width + 5;
@@ -1690,17 +1780,19 @@ const CanvasRenderer = {
       traceCurve(bctx, seg);
 
       bctx.save();
-      bctx.setLineDash([22, 10, 8, 12]);
-      bctx.strokeStyle =
-        seg.tone === "cyan"
+      bctx.setLineDash(seg.isDeadEnd ? [10, 8] : [22, 10, 8, 12]);
+      bctx.strokeStyle = seg.isDeadEnd
+        ? "rgba(251, 191, 36, 0.2)"
+        : seg.tone === "cyan"
           ? "rgba(103, 232, 249, 0.16)"
           : "rgba(110, 231, 183, 0.16)";
       bctx.lineWidth = seg.width * 0.44;
       bctx.stroke();
 
-      bctx.setLineDash([12, 16]);
-      bctx.strokeStyle =
-        seg.tone === "cyan"
+      bctx.setLineDash(seg.isDeadEnd ? [6, 8] : [12, 16]);
+      bctx.strokeStyle = seg.isDeadEnd
+        ? "rgba(251, 191, 36, 0.46)"
+        : seg.tone === "cyan"
           ? "rgba(165, 243, 252, 0.34)"
           : "rgba(167, 243, 208, 0.34)";
       bctx.lineWidth = 2;
@@ -1716,8 +1808,9 @@ const CanvasRenderer = {
 
         bctx.beginPath();
         bctx.arc(pt.x + spread * 0.35, pt.y + spread * 0.45, 1.7, 0, Math.PI * 2);
-        bctx.fillStyle =
-          (i + (seg.tone === "cyan" ? 0 : 1)) % 2 === 0
+        bctx.fillStyle = seg.isDeadEnd
+          ? "rgba(251, 191, 36, 0.32)"
+          : (i + (seg.tone === "cyan" ? 0 : 1)) % 2 === 0
             ? "rgba(34, 211, 238, 0.3)"
             : "rgba(74, 222, 128, 0.3)";
         bctx.fill();
@@ -1736,18 +1829,31 @@ const CanvasRenderer = {
       bctx.lineWidth = 2.4;
       bctx.stroke();
 
-      bctx.beginPath();
-      bctx.arc(node.x, node.y, node.radius * 0.52, 0, Math.PI * 2);
-      bctx.fillStyle = "rgba(16, 48, 38, 0.85)";
-      bctx.fill();
-      bctx.strokeStyle = "rgba(165, 243, 252, 0.5)";
-      bctx.lineWidth = 1.2;
-      bctx.stroke();
+      if (node.isDeadEnd && node.radius > 0) {
+        bctx.save();
+        bctx.strokeStyle = "rgba(251, 113, 133, 0.65)";
+        bctx.lineWidth = 1.6;
+        bctx.beginPath();
+        bctx.moveTo(node.x - 6, node.y - 6);
+        bctx.lineTo(node.x + 6, node.y + 6);
+        bctx.moveTo(node.x + 6, node.y - 6);
+        bctx.lineTo(node.x - 6, node.y + 6);
+        bctx.stroke();
+        bctx.restore();
+      } else {
+        bctx.beginPath();
+        bctx.arc(node.x, node.y, node.radius * 0.52, 0, Math.PI * 2);
+        bctx.fillStyle = "rgba(16, 48, 38, 0.85)";
+        bctx.fill();
+        bctx.strokeStyle = "rgba(165, 243, 252, 0.5)";
+        bctx.lineWidth = 1.2;
+        bctx.stroke();
 
-      bctx.beginPath();
-      bctx.arc(node.x, node.y, 3.6, 0, Math.PI * 2);
-      bctx.fillStyle = node.color;
-      bctx.fill();
+        bctx.beginPath();
+        bctx.arc(node.x, node.y, 3.6, 0, Math.PI * 2);
+        bctx.fillStyle = node.color;
+        bctx.fill();
+      }
     }
 
     const gateX = 498;
@@ -3112,16 +3218,17 @@ const CanvasRenderer = {
         ctx.strokeStyle = rimColor;
         ctx.lineWidth = 1.5;
 
+        const podBreath = 0.92 + 0.1 * Math.sin(elapsed * 3.1 + phase);
         ctx.beginPath();
-        ctx.arc(0, 0, radius * 0.88, 0, Math.PI * 2);
+        ctx.arc(0, 0, radius * 0.88 * podBreath, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Bioluminescent spore nodes on pod
+        // Cycling bioluminescent spore nodes orbiting pod
         for (let i = 0; i < 4; i++) {
-          const a = (i / 4) * Math.PI * 2 + 0.4;
+          const a = (i / 4) * Math.PI * 2 + elapsed * 0.7 + phase;
           ctx.beginPath();
-          ctx.arc(Math.cos(a) * radius * 0.42, Math.sin(a) * radius * 0.42, 1.8, 0, Math.PI * 2);
+          ctx.arc(Math.cos(a) * radius * 0.44, Math.sin(a) * radius * 0.44, 1.8, 0, Math.PI * 2);
           ctx.fillStyle = rimColor;
           ctx.fill();
         }
@@ -3135,6 +3242,184 @@ const CanvasRenderer = {
         ctx.beginPath();
         ctx.arc(0, 0, radius + (1 - hitFlash) * 12, 0, Math.PI * 2);
         ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+  },
+
+  /**
+   * Renders cycling dormant spore obstacles, dead-end spur caps, and proximity/bloom warning visuals.
+   */
+  renderDormantSporeDeadEnds(state) {
+    const ctx = this.ctx;
+    const elapsed = state.loop.totalElapsed;
+
+    // 1. Dead-End Cap Warning Signs at DA, DB, DC
+    for (const node of DEAD_END_NODES) {
+      const pulse = 0.55 + 0.45 * Math.sin(elapsed * 3.6 + node.phase);
+      ctx.save();
+      if (state.currentState === GAME_STATES.PLAY) {
+        const badgeY = node.y - 23;
+        ctx.globalAlpha = 0.72 + pulse * 0.25;
+        this.traceRoundedRect(ctx, node.x - 31, badgeY - 6, 62, 12, 4);
+        ctx.fillStyle = "rgba(56, 28, 8, 0.9)";
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.collisionAmber;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "700 8px 'Cascadia Mono', 'Consolas', monospace";
+        ctx.fillStyle = "#fde68a";
+        ctx.fillText("DEAD END", node.x, badgeY + 0.5);
+      }
+      ctx.restore();
+    }
+
+    // 2. Dormant / Warning / Blooming Spore Obstacles
+    for (const sp of state.entities.dormantSpores) {
+      const {
+        x,
+        y,
+        radius,
+        kind,
+        cycleState,
+        cycleTimer,
+        cycleDuration,
+        bloomProgress,
+        warningLevel,
+        isPlayerNear,
+        hitFlash,
+        wobble,
+        phase,
+      } = sp;
+
+      const breath = 0.94 + 0.08 * Math.sin(elapsed * 2.8 + phase);
+      const warnPulse = 0.5 + 0.5 * Math.sin(elapsed * 11 + phase);
+      const jitterX =
+        wobble > 0.01
+          ? Math.sin(elapsed * 48 + phase) * wobble * 2.5
+          : cycleState === "warning"
+            ? Math.sin(elapsed * 32 + phase) * 0.9
+            : 0;
+
+      ctx.save();
+      ctx.translate(x + jitterX, y);
+
+      // Telegraph / warning visual ring
+      if (warningLevel > 0.08 || isPlayerNear || bloomProgress > 0.1) {
+        const ringR =
+          radius +
+          (cycleState === "warning" ? 6 + warnPulse * 6 : 4 + bloomProgress * 4);
+        ctx.save();
+        ctx.globalAlpha = Math.max(
+          warningLevel * (0.45 + warnPulse * 0.45),
+          bloomProgress * 0.65,
+          isPlayerNear ? 0.65 : 0
+        );
+        ctx.setLineDash(cycleState === "warning" ? [4, 3] : []);
+        ctx.strokeStyle =
+          cycleState === "blooming" ? PALETTE.collisionCoral : PALETTE.collisionAmber;
+        ctx.lineWidth = cycleState === "warning" ? 1.8 : 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Outer bioluminescent spore halo
+      const haloR = radius * (2.2 + bloomProgress * 0.8);
+      const halo = ctx.createRadialGradient(0, 0, 1.5, 0, 0, haloR);
+      if (hitFlash > 0.1 || cycleState === "blooming") {
+        halo.addColorStop(0, "rgba(251, 113, 133, 0.45)");
+        halo.addColorStop(0.55, "rgba(251, 191, 36, 0.2)");
+      } else if (cycleState === "warning") {
+        halo.addColorStop(0, `rgba(251, 191, 36, ${0.38 + warnPulse * 0.24})`);
+        halo.addColorStop(0.6, "rgba(245, 158, 11, 0.14)");
+      } else {
+        halo.addColorStop(0, "rgba(45, 212, 191, 0.26)");
+        halo.addColorStop(0.6, "rgba(15, 118, 110, 0.12)");
+      }
+      halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cycling radiating spore tendrils
+      const armCount = kind === "deadend-cap" ? 6 : 5;
+      for (let i = 0; i < armCount; i++) {
+        const ang = (i / armCount) * Math.PI * 2 + elapsed * (0.6 + bloomProgress * 1.6) + phase;
+        const reach = radius * (0.78 + bloomProgress * 0.45);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(ang) * reach, Math.sin(ang) * reach);
+        ctx.strokeStyle =
+          cycleState === "blooming"
+            ? "#fda4af"
+            : cycleState === "warning"
+              ? PALETTE.collisionAmber
+              : "rgba(94, 234, 212, 0.55)";
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * reach, Math.sin(ang) * reach, 1.5 + bloomProgress * 0.6, 0, Math.PI * 2);
+        ctx.fillStyle =
+          cycleState === "blooming"
+            ? PALETTE.collisionCoral
+            : cycleState === "warning"
+              ? PALETTE.collisionAmber
+              : PALETTE.glowGreen;
+        ctx.fill();
+      }
+
+      // Central spore bulb
+      const drawR = radius * 0.78 * breath;
+      ctx.beginPath();
+      ctx.arc(0, 0, drawR, 0, Math.PI * 2);
+      ctx.fillStyle =
+        hitFlash > 0.15 || cycleState === "blooming"
+          ? "rgba(159, 18, 57, 0.9)"
+          : cycleState === "warning"
+            ? "rgba(120, 53, 15, 0.92)"
+            : "rgba(13, 48, 42, 0.92)";
+      ctx.fill();
+      ctx.strokeStyle =
+        hitFlash > 0.15 || cycleState === "blooming"
+          ? PALETTE.collisionCoral
+          : cycleState === "warning"
+            ? PALETTE.collisionAmber
+            : "#5eead4";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Warning exclamation symbol or countdown badge in PLAY mode
+      if (state.currentState === GAME_STATES.PLAY && (cycleState === "warning" || cycleState === "blooming" || isPlayerNear)) {
+        const badgeText =
+          cycleState === "warning"
+            ? `! ${cycleTimer.toFixed(1)}s`
+            : cycleState === "blooming"
+              ? "BLOOM!"
+              : "DORMANT";
+        ctx.font = "700 8px 'Cascadia Mono', 'Consolas', monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const bw = 44;
+        ctx.fillStyle =
+          cycleState === "blooming"
+            ? "rgba(69, 10, 24, 0.92)"
+            : "rgba(56, 30, 8, 0.92)";
+        ctx.strokeStyle =
+          cycleState === "blooming" ? PALETTE.collisionCoral : PALETTE.collisionAmber;
+        ctx.lineWidth = 1;
+        this.traceRoundedRect(ctx, -bw * 0.5, -radius - 15, bw, 11, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = cycleState === "blooming" ? "#fecdd3" : "#fde68a";
+        ctx.fillText(badgeText, 0, -radius - 9.2);
       }
 
       ctx.restore();
@@ -4296,6 +4581,7 @@ const CanvasRenderer = {
     this.renderGates(state);
     this.renderBarriers(state);
     this.renderObstacles(state);
+    this.renderDormantSporeDeadEnds(state);
     this.renderPlayer(state);
     this.renderCollisionFeedbackLayer(state);
     this.renderClickFeedbackLayer(state);
@@ -4819,6 +5105,7 @@ const GameEngine = {
     this.resetRunProgress();
     this.resetTutorialState(level);
     this.resetVesselAlignments(level);
+    this.resetDormantSpores(level);
 
     gameState.entities.player = createFungalExplorer();
 
@@ -6006,11 +6293,88 @@ const GameEngine = {
     gameState.entities.activeBarriersCount = activeCount;
   },
 
+  resetDormantSpores(level = this.getCurrentLevel()) {
+    const cycleScale = level.isTutorial ? 1.0 : 0.78;
+    for (let i = 0; i < gameState.entities.dormantSpores.length; i++) {
+      const sp = gameState.entities.dormantSpores[i];
+      const spec = DORMANT_SPORE_SPECS[i];
+      const initialPhase = spec ? spec.initialPhase : "dormant";
+      const dur = DORMANT_SPORE_CYCLE_CONFIG[initialPhase].duration * cycleScale;
+      sp.cycleState = initialPhase;
+      sp.cycleDuration = dur;
+      sp.cycleTimer = dur;
+      sp.bloomProgress = initialPhase === "blooming" ? 1 : 0;
+      sp.warningLevel = initialPhase === "warning" ? 1 : 0;
+      sp.radius = sp.baseRadius;
+      sp.isPlayerNear = false;
+      sp.hitFlash = 0;
+      sp.wobble = 0;
+      sp.cooldown = 0;
+    }
+    gameState.entities.inDeadEndZone = false;
+  },
+
+  /**
+   * Cycles dormant spore obstacles through dormant -> warning -> blooming,
+   * tracks explorer proximity & dead-end spur entry, and updates crystal/pod flash decay.
+   */
   updateObstaclesAndSparks(deltaTime) {
+    const level = this.getCurrentLevel();
+    const player = gameState.entities.player;
+    const isPlaying = gameState.currentState === GAME_STATES.PLAY;
+    const cycleScale = level.isTutorial ? 1.0 : 0.78;
+
     for (const obs of gameState.entities.obstacles) {
       obs.hitFlash = Math.max(0, obs.hitFlash - deltaTime * 2.4);
       obs.wobble = Math.max(0, obs.wobble - deltaTime * 2.8);
       obs.cooldown = Math.max(0, obs.cooldown - deltaTime);
+    }
+
+    for (const sp of gameState.entities.dormantSpores) {
+      sp.hitFlash = Math.max(0, sp.hitFlash - deltaTime * 2.4);
+      sp.wobble = Math.max(0, sp.wobble - deltaTime * 2.8);
+      sp.cooldown = Math.max(0, sp.cooldown - deltaTime);
+
+      sp.cycleTimer -= deltaTime;
+      if (sp.cycleTimer <= 0) {
+        const nextPhase = DORMANT_SPORE_CYCLE_CONFIG[sp.cycleState].next;
+        sp.cycleState = nextPhase;
+        const nextDur = DORMANT_SPORE_CYCLE_CONFIG[nextPhase].duration * cycleScale;
+        sp.cycleDuration = nextDur;
+        sp.cycleTimer = nextDur;
+      }
+
+      const targetBloom = sp.cycleState === "blooming" ? 1 : 0;
+      const targetWarn = sp.cycleState === "warning" ? 1 : 0;
+      sp.bloomProgress += (targetBloom - sp.bloomProgress) * (1 - Math.exp(-8 * deltaTime));
+      sp.warningLevel += (targetWarn - sp.warningLevel) * (1 - Math.exp(-10 * deltaTime));
+
+      const effectiveBloomRadius = level.isTutorial ? sp.bloomRadius : sp.bloomRadius + 1.8;
+      sp.radius = sp.baseRadius + (effectiveBloomRadius - sp.baseRadius) * sp.bloomProgress;
+
+      sp.isPlayerNear = Boolean(
+        isPlaying && player && Math.hypot(player.x - sp.x, player.y - sp.y) <= 58
+      );
+    }
+
+    if (isPlaying && player) {
+      let inDeadEnd = false;
+      for (const zone of DEAD_END_ZONES) {
+        if (
+          Math.hypot(player.x - zone.midX, player.y - zone.midY) <= zone.radius ||
+          Math.hypot(player.x - zone.tipX, player.y - zone.tipY) <= zone.radius
+        ) {
+          inDeadEnd = true;
+          break;
+        }
+      }
+      if (inDeadEnd && !gameState.entities.inDeadEndZone) {
+        this.spawnClickBurst(player.x, player.y - 16, "DEAD END • TURN BACK", PALETTE.collisionAmber);
+        this.setMatchFeedback("failure", "⚠ DEAD-END SPORE SPUR — TURN BACK TO MAIN CIRCUIT", 2.0);
+      }
+      gameState.entities.inDeadEndZone = inDeadEnd;
+    } else {
+      gameState.entities.inDeadEndZone = false;
     }
 
     for (const sp of gameState.environment.collisionSparks) {
@@ -6094,6 +6458,36 @@ const GameEngine = {
                 7,
                 PALETTE.collisionAmber
               );
+            }
+          }
+        }
+
+        // 1b. Player vs. Dormant Spore Obstacles (cycling dead-end hazards & terminal caps)
+        for (const sp of gameState.entities.dormantSpores) {
+          const isActiveBloom = sp.cycleState === "blooming";
+          const res = this.resolveCircleCollision(
+            player,
+            sp.x,
+            sp.y,
+            sp.radius,
+            isActiveBloom ? (obsBounce + 0.1) : 0.25
+          );
+          if (res.collided) {
+            player.collisionFlash = 1;
+            sp.hitFlash = 1;
+            sp.wobble = 1;
+            if (sp.cooldown <= 0) {
+              sp.cooldown = 0.4;
+              player.collisionCount += 1;
+              const sparkCol = isActiveBloom ? PALETTE.collisionCoral : PALETTE.collisionAmber;
+              this.spawnCollisionSparks(res.contactX, res.contactY, res.nx, res.ny, 7, sparkCol);
+              if (isActiveBloom) {
+                const penalty = this.getCurrentLevel().isTutorial ? -5 : -15;
+                this.addScore(penalty);
+                this.spawnClickBurst(sp.x, sp.y - 12, `SPORE BLOOM ${penalty}`, PALETTE.collisionCoral);
+              } else {
+                this.spawnClickBurst(sp.x, sp.y - 12, "DORMANT SPORE!", PALETTE.collisionAmber);
+              }
             }
           }
         }
