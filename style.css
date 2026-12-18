@@ -285,13 +285,71 @@ body {
 
 .telemetry-strip--compact {
   display: grid;
-  grid-template-columns: 1.4fr 0.85fr 0.85fr 0.85fr;
+  grid-template-columns: 1.2fr 0.72fr 0.72fr 0.75fr 1.25fr;
   margin: 0;
-  gap: 0.65cqw;
+  gap: 0.55cqw;
 }
 
 .telemetry-strip--compact .telemetry-chip {
-  padding: 0.55cqw 0.65cqw;
+  padding: 0.52cqw 0.55cqw;
+}
+
+.telemetry-chip--drip {
+  border-color: rgba(34, 211, 238, 0.36);
+}
+
+.drip-control-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38cqw;
+}
+
+.drip-step-btn,
+.drip-readout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  background: rgba(6, 24, 34, 0.9);
+  color: var(--cyan-soft);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, transform 120ms ease;
+}
+
+.drip-step-btn {
+  width: clamp(18px, 1.8cqw, 22px);
+  height: clamp(18px, 1.8cqw, 22px);
+  font-family: var(--font-mono);
+  font-size: clamp(11px, 1.2cqw, 14px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.drip-readout-btn {
+  padding: 0.16cqw 0.45cqw;
+  border-color: rgba(34, 211, 238, 0.24);
+  background: rgba(4, 15, 22, 0.75);
+}
+
+.drip-step-btn:hover,
+.drip-step-btn:focus-visible,
+.drip-readout-btn:hover,
+.drip-readout-btn:focus-visible {
+  outline: none;
+  border-color: var(--cyan-bright);
+  background: rgba(14, 52, 72, 0.92);
+  color: #ffffff;
+}
+
+.drip-step-btn:active {
+  transform: scale(0.92);
+}
+
+.telemetry-value--beat {
+  color: #6ee7b7;
+  text-shadow: 0 0 12px rgba(52, 211, 153, 0.72);
 }
 
 .telemetry-value--cyan {

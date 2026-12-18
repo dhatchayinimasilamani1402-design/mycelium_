@@ -1,14 +1,14 @@
 # Hyphae Network Clepsydra
 
-**Phase 15 — Player Animation Enhancements**
+**Phase 17 — Clepsydra Alignment & Water Drip Mechanics**
 
 A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal grove.
 
 ## Project Structure
 
-- `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, Track View dock (`LEVEL`, `MATCHED`, `SCORE`, `TIMER`), and menu/selection/instruction screens.
+- `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, Track View dock (`LEVEL`, `ALIGNED`, `SCORE`, `TIMER`, and `DRIP TIMING`), and menu/selection/instruction screens.
 - `style.css` — Dark green, brown, and cyan subterranean fungal theme with glowing borders, smooth button hover animations, and responsive `1000:600` layout scaling.
-- `main.js` — `GameEngine` and `CanvasRenderer` rendering the underground fungal grove, interconnected hyphae pathways, clickable water-drip siphon pipes, interactive cyan/blue clepsydra vessels, collision detection, and the upgraded Fantasy Fungal Explorer animation system.
+- `main.js` — `GameEngine` and `CanvasRenderer` rendering the underground fungal grove, interconnected hyphae pathways, clickable water-drip siphon pipes, interactive cyan/blue clepsydra vessels, collision detection, explorer animations, interactive clepsydra alignment mechanics, and synchronized water drip mechanics.
 - `readme.md` — Project overview, structure, and status.
 
 ## Running Locally
@@ -26,3 +26,5 @@ npx serve .
 - [x] Clickable blue & cyan water-drip siphon pipes & interactive clepsydra water-level vessels
 - [x] Fantasy fungal explorer with smooth running & idle animations, 2D directional lean/eye/scarf animation, footstep spore rings & walking particle effects, and glowing aura effects
 - [x] Keyboard (`Arrow`/`WASD`) + mouse controls and collision detection with overlap prevention
+- [x] Clepsydra vessel alignment mechanics (mouse click & `Space`/`E` proximity alignment, `+150` / `+225` beat bonus, `+300` circuit completion, `-25` misalignment feedback)
+- [x] Automatic water drip mechanics, adjustable drip timing (`0.50x–2.00x` via HUD buttons, canvas dial, or `[`/`]` keys), capillary water flow animations, and timing-based vessel filling & visual cadence feedback

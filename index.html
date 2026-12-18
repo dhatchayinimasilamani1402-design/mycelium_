@@ -122,6 +122,38 @@
                     <span class="telemetry-label">TIMER</span>
                     <span class="telemetry-value" id="hudTimerValue">60.0s</span>
                   </div>
+                  <div class="telemetry-chip telemetry-chip--drip">
+                    <span class="telemetry-label">DRIP TIMING</span>
+                    <div class="drip-control-row">
+                      <button
+                        type="button"
+                        class="drip-step-btn"
+                        id="btnDripSlower"
+                        aria-label="Slow down water drip rate"
+                        title="Slower drip ([ or -)"
+                      >
+                        −
+                      </button>
+                      <button
+                        type="button"
+                        class="drip-readout-btn"
+                        id="btnDripPreset"
+                        aria-label="Cycle water drip timing preset"
+                        title="Click to cycle drip preset"
+                      >
+                        <span class="telemetry-value telemetry-value--cyan" id="hudDripValue">1.0x • 1.4s</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="drip-step-btn"
+                        id="btnDripFaster"
+                        aria-label="Speed up water drip rate"
+                        title="Faster drip (] or +)"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <div class="dock-actions">
@@ -270,7 +302,7 @@
           </div>
 
           <footer class="hud-bar hud-bottom">
-            <span class="hud-muted" id="engineStatusBadge">PHASE 16 • CLEPSYDRA ALIGNMENT</span>
+            <span class="hud-muted" id="engineStatusBadge">PHASE 17 • WATER DRIP MECHANICS</span>
             <span class="hud-hint" id="footerHint">
               HOVER OR USE TAB / ↑ ↓ + ENTER
             </span>

@@ -1,11 +1,11 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 16: Clepsydra Alignment Mechanics
- * Implements interactive vessel alignment (mouse click & proximity Space/E key),
- * target water level indicators, accurate alignment detection, emerald/cyan
- * success & coral/amber failure feedback, and smooth visual effects working
- * seamlessly with existing keyboard and mouse controls.
+ * Hyphae Network Clepsydra — Phase 17: Water Drip Mechanics
+ * Implements automatic synchronized water dripping, adjustable drip timing controls
+ * (HUD buttons, canvas regulator dial, and [ / ] keys), siphon-to-vessel water
+ * flow animations, timing-based vessel filling, visual cadence/beat feedback,
+ * and full compatibility with Phase 16 clepsydra vessel alignment mechanics.
  */
 
 const GAME_CONFIG = {
@@ -20,6 +20,21 @@ const GAME_CONFIG = {
     maxY: 576,
   },
 };
+
+const DRIP_TIMING_CONFIG = Object.freeze({
+  baseInterval: 1.4,
+  minRateScale: 0.5,
+  maxRateScale: 2.0,
+  rateStep: 0.25,
+  beatWindowTail: 0.8,
+  beatWindowHead: 0.22,
+  presets: [
+    { id: "slow", label: "SLOW", rateScale: 0.75 },
+    { id: "steady", label: "STEADY", rateScale: 1.0 },
+    { id: "rapid", label: "RAPID", rateScale: 1.5 },
+  ],
+  dialBounds: { x: 500, y: 65, width: 248, height: 28 },
+});
 
 const GAME_STATES = Object.freeze({
   MENU: "menu",
@@ -870,6 +885,10 @@ function createClepsydraVessels() {
       phase: cfg.phase,
       dripY: cfg.y - cfg.height * 0.5 - 10 + idx * 4,
       dripProgress: idx * 0.25,
+      dripStepBase: 0.095,
+      dripStreak: 0,
+      dripBeatFlash: 0,
+      dripTimingReady: false,
       bubbles: [
         { dx: -0.18, progress: 0.15, r: 1.4, speed: 0.34, phase: 0.4 },
         { dx: 0.04, progress: 0.48, r: 1.8, speed: 0.42, phase: 1.7 },
@@ -991,7 +1010,7 @@ function createGroveParticles(count) {
 const initialVessels = createClepsydraVessels();
 
 const gameState = {
-  phase: "clepsydra-alignment",
+  phase: "water-drip-mechanics",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -1001,6 +1020,19 @@ const gameState = {
     remaining: LEVELS[0].baseDuration,
     elapsed: 0,
     isTicking: false,
+  },
+  dripTiming: {
+    rateScale: 1.0,
+    baseInterval: DRIP_TIMING_CONFIG.baseInterval,
+    effectiveInterval: DRIP_TIMING_CONFIG.baseInterval,
+    phase: 0,
+    beatPulse: 0,
+    dripCount: 0,
+    inWindow: false,
+    feedbackLabel: "STEADY FLOW",
+    feedbackAlpha: 0,
+    dialHovered: false,
+    dialButtonHover: null, // "slower" | "preset" | "faster" | null
   },
   environment: {
     biome: "underground-fungal-grove",
@@ -1064,11 +1096,16 @@ const domRefs = {
   hudMatchValue: null,
   hudScoreValue: null,
   hudTimerValue: null,
+  hudDripValue: null,
+  btnDripSlower: null,
+  btnDripPreset: null,
+  btnDripFaster: null,
   engineStatusBadge: null,
   engineFpsBadge: null,
   footerHint: null,
   lastFpsText: "",
   lastMatchText: "",
+  lastDripText: "",
 };
 
 /**
@@ -1683,15 +1720,22 @@ const CanvasRenderer = {
     const ctx = this.ctx;
     const elapsed = state.loop.totalElapsed;
 
+    const dripState = state.dripTiming;
+    const inBeatWindow = dripState.inWindow;
+
     for (const vessel of state.entities.clepsydraVessels) {
       const {
         x,
         y,
         width,
         height,
+        fillLevel,
         displayFillLevel,
         targetLevel,
         tolerance,
+        fillDirection,
+        rateFactor,
+        dripStepBase,
         isMatched,
         isAligned,
         matchProgress,
@@ -1701,6 +1745,9 @@ const CanvasRenderer = {
         failFlash,
         failShake,
         isProximityTarget,
+        dripBeatFlash,
+        dripTimingReady,
+        dripProgress,
         surfaceRippleAlpha,
         surfaceRippleWidth,
         isHovered,
@@ -1764,11 +1811,36 @@ const CanvasRenderer = {
       if (hoverGlow > 0.02 || (isProximityTarget && !isAligned)) {
         ctx.save();
         ctx.globalAlpha = Math.max(hoverGlow * 0.72, isProximityTarget ? 0.75 : 0);
-        ctx.strokeStyle = isProximityTarget ? PALETTE.accentGreen || PALETTE.glowGreen : PALETTE.cyanBright;
+        ctx.strokeStyle = isProximityTarget ? PALETTE.glowGreen : PALETTE.cyanBright;
         ctx.lineWidth = 1.6;
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
         ctx.ellipse(vx, bottomY + 2, width * 0.68, 9, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Phase 17: Contracting drip timing cadence ring & beat impact wave
+      if (!isAligned) {
+        const ringShrink = 1.24 - dripState.phase * 0.3;
+        ctx.save();
+        ctx.globalAlpha = inBeatWindow || dripBeatFlash > 0.1 ? 0.68 : 0.28;
+        ctx.strokeStyle = dripTimingReady
+          ? PALETTE.glowGreen
+          : inBeatWindow || dripBeatFlash > 0.1
+            ? PALETTE.cyanBright
+            : PALETTE.waterSky;
+        ctx.lineWidth = dripBeatFlash > 0.2 ? 2.0 : 1.2;
+        ctx.beginPath();
+        ctx.ellipse(
+          vx,
+          bottomY + 2,
+          width * 0.56 * ringShrink,
+          6.5 * ringShrink,
+          0,
+          0,
+          Math.PI * 2
+        );
         ctx.stroke();
         ctx.restore();
       }
@@ -1838,6 +1910,39 @@ const CanvasRenderer = {
       ctx.fillRect(vx - width, bandTopY, width * 2, bandHeight);
 
       // Intake water trickle & falling droplet when dynamically filling (stops once locked aligned)
+      if (!isAligned && fillDirection === 1) {
+        const nextFill = Math.min(vessel.maxFill || 0.92, fillLevel + (dripStepBase || 0.095) * (rateFactor || 1));
+        const nextFillY = waterBottomY - usableHeight * nextFill;
+        if (nextFillY > topY + 6 && nextFillY < waterSurfaceY - 2) {
+          ctx.save();
+          ctx.setLineDash([2.5, 2.5]);
+          ctx.strokeStyle = dripTimingReady
+            ? "rgba(74, 222, 128, 0.78)"
+            : "rgba(186, 230, 253, 0.42)";
+          ctx.lineWidth = dripTimingReady ? 1.4 : 1.0;
+          ctx.beginPath();
+          ctx.moveTo(vx - width * 0.34, nextFillY);
+          ctx.lineTo(vx + width * 0.34, nextFillY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const spoutY = topY + 3;
+        if (dripState.phase < 0.72) {
+          const swellRatio = dripState.phase / 0.72;
+          const swellR = 1.3 + swellRatio * 1.9;
+          ctx.save();
+          ctx.fillStyle = dripTimingReady ? PALETTE.glowGreen : PALETTE.cyanBright;
+          ctx.beginPath();
+          ctx.arc(vx, spoutY + swellRatio * 2.5, swellR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          const fallSpan = Math.max(8, waterSurfaceY - spoutY);
+          const fallY = spoutY + dripProgress * fallSpan;
+          this.drawWaterDroplet(ctx, vx, fallY, 2.6, Math.PI * 0.5, dripTimingReady);
+        }
+      }
       if (!isAligned && vessel.fillDirection === 1 && vessel.matchHoldTimer <= 0) {
         const streamAlpha = 0.45 + 0.28 * Math.sin(elapsed * 5 + phase);
         ctx.strokeStyle = `rgba(56, 189, 248, ${streamAlpha})`;
@@ -2323,7 +2428,165 @@ const CanvasRenderer = {
           true
         );
       }
+
+      // Capillary water-flow conduits carrying automatic drip beads to linked vessels
+      const dripPhase = state.dripTiming.phase;
+      const dripBeat = state.dripTiming.beatPulse;
+      for (const vesselId of config.linkedVessels || []) {
+        const vessel = state.entities.clepsydraVessels.find((v) => v.id === vesselId);
+        if (!vessel) continue;
+
+        const sx = config.funnel.x;
+        const sy = config.funnel.y + 4;
+        const tx = vessel.x;
+        const ty = vessel.y - vessel.height * 0.5 - 1;
+        const cpx = (sx + tx) * 0.5 + (sx < 500 ? -24 : 24);
+        const cpy = Math.min(sy, ty) - 18;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo(cpx, cpy, tx, ty);
+        ctx.strokeStyle = vessel.isAligned
+          ? "rgba(52, 211, 153, 0.24)"
+          : `rgba(56, 189, 248, ${0.22 + dripBeat * 0.22})`;
+        ctx.lineWidth = vessel.isAligned ? 1.4 : 1.8;
+        ctx.setLineDash([6, 7]);
+        ctx.lineDashOffset = -dripPhase * 39;
+        ctx.stroke();
+
+        if (!vessel.isAligned) {
+          for (let k = 0; k < 2; k++) {
+            const bt = (dripPhase + k * 0.5) % 1;
+            const omt = 1 - bt;
+            const bx = omt * omt * sx + 2 * omt * bt * cpx + bt * bt * tx;
+            const by = omt * omt * sy + 2 * omt * bt * cpy + bt * bt * ty;
+            ctx.beginPath();
+            ctx.arc(bx, by, 2.2 + dripBeat * 0.8, 0, Math.PI * 2);
+            ctx.fillStyle = state.dripTiming.inWindow ? "#e0f2fe" : PALETTE.cyanBright;
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
     }
+  },
+
+  traceRoundedRect(ctx, x, y, width, height, radius) {
+    const r = Math.min(radius, width * 0.5, height * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + width - r, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+    ctx.lineTo(x + width, y + height - r);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+    ctx.lineTo(x + r, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  },
+
+  /**
+   * Renders the interactive Water Drip Cadence & Timing Control Dial in PLAY mode
+   * cleanly above the top hyphae circuit.
+   */
+  renderDripTimingDial(state) {
+    if (state.currentState !== GAME_STATES.PLAY) return;
+
+    const ctx = this.ctx;
+    const { x, y, width, height } = DRIP_TIMING_CONFIG.dialBounds;
+    const left = x - width * 0.5;
+    const top = y - height * 0.5;
+    const drip = state.dripTiming;
+    const inWin = drip.inWindow;
+
+    ctx.save();
+    // Glassy dark cavern capsule
+    this.traceRoundedRect(ctx, left, top, width, height, 14);
+    ctx.fillStyle = inWin ? "rgba(6, 40, 44, 0.88)" : "rgba(5, 18, 26, 0.84)";
+    ctx.fill();
+    ctx.strokeStyle =
+      drip.beatPulse > 0.35 || inWin
+        ? PALETTE.glowGreen
+        : drip.dialHovered
+          ? PALETTE.cyanBright
+          : "rgba(56, 189, 248, 0.52)";
+    ctx.lineWidth = drip.dialHovered || inWin ? 1.7 : 1.2;
+    ctx.stroke();
+
+    // Left circular beat metronome droplet indicator
+    const dialCx = left + 18;
+    const dialCy = y;
+    const dialR = 9.5;
+    ctx.beginPath();
+    ctx.arc(dialCx, dialCy, dialR, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(dialCx, dialCy, dialR, -Math.PI * 0.5, -Math.PI * 0.5 + drip.phase * Math.PI * 2);
+    ctx.strokeStyle = inWin ? PALETTE.particleGreen : PALETTE.cyanBright;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    if (drip.beatPulse > 0.05) {
+      ctx.globalAlpha = drip.beatPulse * 0.75;
+      ctx.beginPath();
+      ctx.arc(dialCx, dialCy, dialR + (1 - drip.beatPulse) * 8, 0, Math.PI * 2);
+      ctx.strokeStyle = PALETTE.cyanBright;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    this.drawWaterDroplet(ctx, dialCx, dialCy, 2.4 + drip.beatPulse * 0.6, Math.PI * 0.5, inWin);
+
+    // Center rate readout & smooth timing progress strip
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.font = "700 10px 'Cascadia Mono', 'Consolas', monospace";
+    ctx.fillStyle = inWin ? "#bbf7d0" : "#e0f2fe";
+    const statusLabel =
+      drip.feedbackAlpha > 0.15
+        ? drip.feedbackLabel
+        : inWin
+          ? "BEAT WINDOW"
+          : `DRIP ${drip.rateScale.toFixed(2).replace(/\.00$/, ".0")}x (${drip.effectiveInterval.toFixed(1)}s)`;
+    ctx.fillText(statusLabel, left + 35, y - 3);
+
+    const barX = left + 35;
+    const barY = y + 6.5;
+    const barW = width - 96;
+    ctx.fillStyle = "rgba(15, 42, 58, 0.9)";
+    ctx.fillRect(barX, barY, barW, 3);
+    ctx.fillStyle = inWin ? PALETTE.particleGreen : PALETTE.cyanBright;
+    ctx.fillRect(barX, barY, barW * drip.phase, 3);
+
+    // Right [-] slower & [+] faster stepper buttons on canvas
+    const minusX = left + width - 48;
+    const plusX = left + width - 24;
+    const btnButtons = [
+      { id: "slower", cx: minusX, sym: "−" },
+      { id: "faster", cx: plusX, sym: "+" },
+    ];
+    for (const btn of btnButtons) {
+      const hovered = drip.dialButtonHover === btn.id;
+      this.traceRoundedRect(ctx, btn.cx - 9, y - 9, 18, 18, 5);
+      ctx.fillStyle = hovered ? "rgba(14, 74, 96, 0.95)" : "rgba(8, 28, 42, 0.9)";
+      ctx.fill();
+      ctx.strokeStyle = hovered ? PALETTE.cyanBright : "rgba(56, 189, 248, 0.5)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.font = "700 12px 'Cascadia Mono', 'Consolas', monospace";
+      ctx.fillStyle = hovered ? "#ffffff" : PALETTE.waterMist;
+      ctx.fillText(btn.sym, btn.cx, y + 0.5);
+    }
+
+    ctx.restore();
   },
 
   renderBackgroundLayer(state) {
@@ -3046,6 +3309,7 @@ const CanvasRenderer = {
     this.renderBackgroundLayer(state);
     this.renderSiphonLayer(state);
     this.renderClepsydraVessels(state);
+    this.renderDripTimingDial(state);
     this.renderObstacles(state);
     this.renderPlayer(state);
     this.renderCollisionFeedbackLayer(state);
@@ -3071,6 +3335,130 @@ const GameEngine = {
     return `${Math.max(0, seconds).toFixed(1)}s`;
   },
 
+  addScore(delta) {
+    gameState.score = Math.max(0, gameState.score + delta);
+    if (gameState.score > gameState.highScore) {
+      gameState.highScore = gameState.score;
+    }
+    if (domRefs.hudScoreValue) {
+      domRefs.hudScoreValue.textContent = this.formatScore(gameState.score);
+    }
+  },
+
+  /**
+   * Computes current automatic drip beat interval in seconds based on player
+   * drip timing scale and active sector flow multiplier.
+   */
+  getEffectiveDripInterval() {
+    const level = this.getCurrentLevel();
+    const sectorSpeedFactor = 1 + (level.id - 1) * 0.1;
+    const rateScale = Math.max(
+      DRIP_TIMING_CONFIG.minRateScale,
+      Math.min(DRIP_TIMING_CONFIG.maxRateScale, gameState.dripTiming.rateScale || 1)
+    );
+    const interval = DRIP_TIMING_CONFIG.baseInterval / (rateScale * sectorSpeedFactor);
+    return Math.max(0.45, Math.min(3.2, interval));
+  },
+
+  /**
+   * Returns true while the automatic drip cycle is within its beat alignment window.
+   */
+  isInDripBeatWindow() {
+    const phase = gameState.dripTiming.phase;
+    return (
+      phase >= DRIP_TIMING_CONFIG.beatWindowTail ||
+      phase <= DRIP_TIMING_CONFIG.beatWindowHead ||
+      gameState.dripTiming.beatPulse >= 0.35
+    );
+  },
+
+  /**
+   * Adjusts automatic drip timing multiplier smoothly and updates HUD & visuals.
+   */
+  adjustDripRateScale(deltaScale, burstPoint = null) {
+    const drip = gameState.dripTiming;
+    const next = Math.round((drip.rateScale + deltaScale) / DRIP_TIMING_CONFIG.rateStep) *
+      DRIP_TIMING_CONFIG.rateStep;
+    const clamped = Math.max(
+      DRIP_TIMING_CONFIG.minRateScale,
+      Math.min(DRIP_TIMING_CONFIG.maxRateScale, Number(next.toFixed(2)))
+    );
+
+    if (clamped === drip.rateScale) {
+      drip.feedbackLabel = clamped >= DRIP_TIMING_CONFIG.maxRateScale ? "MAX DRIP" : "MIN DRIP";
+      drip.feedbackAlpha = 0.9;
+      return false;
+    }
+
+    drip.rateScale = clamped;
+    drip.effectiveInterval = this.getEffectiveDripInterval();
+    drip.feedbackLabel = deltaScale > 0 ? `DRIP FASTER ${clamped.toFixed(2)}x` : `DRIP SLOWER ${clamped.toFixed(2)}x`;
+    drip.feedbackAlpha = 1.0;
+
+    if (burstPoint) {
+      this.spawnClickBurst(burstPoint.x, burstPoint.y, `${clamped.toFixed(2)}x`, PALETTE.cyanBright);
+    }
+    this.syncUiState();
+    return true;
+  },
+
+  /**
+   * Cycles between Slow, Steady, and Rapid water drip timing presets.
+   */
+  cycleDripPreset(burstPoint = null) {
+    const presets = DRIP_TIMING_CONFIG.presets;
+    const cur = gameState.dripTiming.rateScale;
+    let nextIdx = 0;
+    for (let i = 0; i < presets.length; i++) {
+      if (Math.abs(presets[i].rateScale - cur) < 0.08) {
+        nextIdx = (i + 1) % presets.length;
+        break;
+      }
+      if (cur < presets[i].rateScale) {
+        nextIdx = i;
+        break;
+      }
+    }
+    const chosen = presets[nextIdx];
+    gameState.dripTiming.rateScale = chosen.rateScale;
+    gameState.dripTiming.effectiveInterval = this.getEffectiveDripInterval();
+    gameState.dripTiming.feedbackLabel = `${chosen.label} (${gameState.dripTiming.effectiveInterval.toFixed(1)}s)`;
+    gameState.dripTiming.feedbackAlpha = 1.0;
+    if (burstPoint) {
+      this.spawnClickBurst(burstPoint.x, burstPoint.y, chosen.label, PALETTE.cyanBright);
+    }
+    this.syncUiState();
+  },
+
+  resetVesselAlignments(level = this.getCurrentLevel()) {
+    let matchedCount = 0;
+    for (const vessel of gameState.entities.clepsydraVessels) {
+      const cfg = VESSEL_LAYOUTS.find((item) => item.id === vessel.id);
+      const initialFill = cfg ? cfg.initialFill : 0.4;
+      vessel.tolerance = level.matchTolerance;
+      vessel.fillLevel = initialFill;
+      vessel.displayFillLevel = initialFill;
+      vessel.fillDirection = 1;
+      vessel.isAligned = false;
+      vessel.alignmentStatus = "pending";
+      vessel.isMatched = Math.abs(vessel.fillLevel - vessel.targetLevel) <= vessel.tolerance;
+      if (vessel.isMatched) matchedCount += 1;
+      vessel.matchProgress = vessel.isMatched ? 1 : 0;
+      vessel.matchHoldTimer = 0;
+      vessel.matchBurstAlpha = 0;
+      vessel.successFlash = 0;
+      vessel.failFlash = 0;
+      vessel.failShake = 0;
+      vessel.isProximityTarget = false;
+      vessel.dripBeatFlash = 0;
+      vessel.dripStreak = 0;
+      vessel.dripTimingReady = vessel.isMatched;
+    }
+    gameState.entities.matchedVesselsCount = matchedCount;
+    gameState.entities.alignedVesselsCount = 0;
+    gameState.entities.circuitResetTimer = 0;
+  },
+
   resetRunState() {
     const level = this.getCurrentLevel();
     gameState.score = 0;
@@ -3078,6 +3466,11 @@ const GameEngine = {
     gameState.timer.remaining = level.baseDuration;
     gameState.timer.elapsed = 0;
     gameState.timer.isTicking = false;
+    gameState.dripTiming.phase = 0;
+    gameState.dripTiming.beatPulse = 0;
+    gameState.dripTiming.dripCount = 0;
+    gameState.dripTiming.effectiveInterval = this.getEffectiveDripInterval();
+    gameState.dripTiming.inWindow = false;
     gameState.entities.circuitResetTimer = 0;
     this.resetVesselAlignments(level);
 
@@ -3122,7 +3515,7 @@ const GameEngine = {
         nextState === GAME_STATES.MENU
           ? "HOVER OR USE TAB / ↑ ↓ + ENTER"
           : nextState === GAME_STATES.PLAY
-            ? "WASD / ARROWS TO MOVE • SPACE / CLICK VESSEL TO ALIGN • CLICK SIPHONS • ESC MENU"
+            ? "WASD/ARROWS MOVE • SPACE/CLICK VESSEL ALIGN • [/] OR DIAL DRIP TIMING • ESC MENU"
             : "CLICK BACK OR PRESS ESC FOR MAIN MENU";
     }
 
@@ -3175,6 +3568,19 @@ const GameEngine = {
     if (domRefs.hudTimerValue) {
       domRefs.hudTimerValue.textContent = formattedTimer;
     }
+    if (domRefs.hudDripValue) {
+      const interval = this.getEffectiveDripInterval();
+      gameState.dripTiming.effectiveInterval = interval;
+      const dripText = `${gameState.dripTiming.rateScale.toFixed(2).replace(/\.00$/, ".0")}x • ${interval.toFixed(1)}s`;
+      if (dripText !== domRefs.lastDripText) {
+        domRefs.hudDripValue.textContent = dripText;
+        domRefs.lastDripText = dripText;
+      }
+      domRefs.hudDripValue.classList.toggle(
+        "telemetry-value--beat",
+        this.isInDripBeatWindow()
+      );
+    }
 
     for (const card of domRefs.sectorCards) {
       const isSelected = Number(card.dataset.levelId) === activeLevel.id;
@@ -3189,7 +3595,8 @@ const GameEngine = {
 
   updateSiphons(deltaTime) {
     const level = this.getCurrentLevel();
-    const baseSpeed = level.siphonSpeed || 0.24;
+    const dripScale = gameState.dripTiming.rateScale || 1;
+    const baseSpeed = (level.siphonSpeed || 0.24) * (0.65 + dripScale * 0.35);
 
     for (const siphon of gameState.environment.siphons) {
       const { config, pipeDroplets, nozzleDrip, ceilingDrip, ripples, bubbles } = siphon;
@@ -3208,29 +3615,25 @@ const GameEngine = {
       }
 
       const speed = baseSpeed * (1 + siphon.pulseBoost * 1.45);
-      siphon.flowOffset = (siphon.flowOffset + deltaTime * (68 + siphon.pulseBoost * 110)) % 30;
+      siphon.flowOffset =
+        (siphon.flowOffset + deltaTime * ((56 + siphon.pulseBoost * 110) * (0.65 + dripScale * 0.35))) %
+        30;
       for (const drop of pipeDroplets) {
         drop.progress = (drop.progress + speed * deltaTime) % 1;
       }
 
-      ceilingDrip.vy += 120 * deltaTime;
+      ceilingDrip.vy += 120 * dripScale * deltaTime;
       ceilingDrip.y += ceilingDrip.vy * deltaTime;
       if (ceilingDrip.y >= config.funnel.y + 8) {
         ceilingDrip.y = config.ceilingStartY;
-        ceilingDrip.vy = 26;
+        ceilingDrip.vy = 26 * dripScale;
       }
 
       const waterSurfaceY = config.basin.y + 11;
       if (!nozzleDrip.falling) {
-        nozzleDrip.swell += deltaTime * (0.95 + speed);
-        if (nozzleDrip.swell >= 1) {
-          nozzleDrip.swell = 0;
-          nozzleDrip.falling = true;
-          nozzleDrip.y = config.nozzle.y + 6;
-          nozzleDrip.vy = 24;
-        }
+        nozzleDrip.swell = Math.min(0.98, gameState.dripTiming.phase * 1.15);
       } else {
-        nozzleDrip.vy += 260 * deltaTime;
+        nozzleDrip.vy += 280 * deltaTime;
         nozzleDrip.y += nozzleDrip.vy * deltaTime;
         if (nozzleDrip.y >= waterSurfaceY) {
           nozzleDrip.falling = false;
@@ -3260,6 +3663,100 @@ const GameEngine = {
           b.y = config.basin.height - 15;
         }
       }
+    }
+  },
+
+  /**
+   * Advances the automatic drip cadence cycle, updates visual timing window state,
+   * and fires synchronized drip beats that drive flow animations and vessel filling.
+   */
+  updateDripTiming(deltaTime) {
+    const drip = gameState.dripTiming;
+    const interval = this.getEffectiveDripInterval();
+    drip.effectiveInterval = interval;
+
+    drip.beatPulse = Math.max(0, drip.beatPulse - deltaTime * 2.4);
+    drip.feedbackAlpha = Math.max(0, drip.feedbackAlpha - deltaTime * 0.75);
+
+    const prevPhase = drip.phase;
+    drip.phase += deltaTime / interval;
+
+    // Release siphon nozzle droplets just before impact beat (phase ~0.72)
+    if (prevPhase < 0.72 && drip.phase >= 0.72) {
+      for (const siphon of gameState.environment.siphons) {
+        if (!siphon.nozzleDrip.falling) {
+          siphon.nozzleDrip.falling = true;
+          siphon.nozzleDrip.swell = 0;
+          siphon.nozzleDrip.y = siphon.config.nozzle.y + 6;
+          siphon.nozzleDrip.vy = 32 * (drip.rateScale || 1);
+        }
+      }
+    }
+
+    if (drip.phase >= 1) {
+      drip.phase %= 1;
+      drip.dripCount += 1;
+      drip.beatPulse = 1;
+      this.deliverAutomaticDrip();
+    }
+
+    const nowInWindow = this.isInDripBeatWindow();
+    if (nowInWindow !== drip.inWindow) {
+      drip.inWindow = nowInWindow;
+      if (domRefs.hudDripValue) {
+        domRefs.hudDripValue.classList.toggle("telemetry-value--beat", nowInWindow);
+      }
+    }
+  },
+
+  /**
+   * Executes one automatic synchronized water drip pulse across active vessels
+   * and siphons, handling timing-based filling and target-window feedback.
+   */
+  deliverAutomaticDrip() {
+    let anyMatchedAfterDrip = false;
+
+    for (const siphon of gameState.environment.siphons) {
+      siphon.pulseBoost = Math.max(siphon.pulseBoost, 0.22);
+    }
+
+    for (const vessel of gameState.entities.clepsydraVessels) {
+      if (vessel.isAligned) continue;
+
+      if (vessel.fillDirection === 1) {
+        if (vessel.matchHoldTimer > 0) {
+          vessel.dripBeatFlash = 0.75;
+          vessel.surfaceRippleAlpha = Math.max(vessel.surfaceRippleAlpha, 0.78);
+          vessel.surfaceRippleWidth = Math.max(vessel.surfaceRippleWidth, 3);
+        } else {
+          const dripAmount = (vessel.dripStepBase || 0.095) * (vessel.rateFactor || 1);
+          vessel.fillLevel += dripAmount;
+          if (vessel.fillLevel >= vessel.maxFill) {
+            vessel.fillLevel = vessel.maxFill;
+            vessel.fillDirection = -1;
+          }
+          vessel.dripStreak += 1;
+          vessel.dripBeatFlash = 1.0;
+          vessel.surfaceRippleAlpha = Math.max(vessel.surfaceRippleAlpha, 0.96);
+          vessel.surfaceRippleWidth = 4;
+        }
+      } else {
+        vessel.dripBeatFlash = 0.45;
+      }
+
+      const nextPredicted = vessel.fillLevel + (vessel.dripStepBase || 0.095) * (vessel.rateFactor || 1);
+      vessel.dripTimingReady =
+        vessel.fillDirection === 1 &&
+        Math.abs(nextPredicted - vessel.targetLevel) <= vessel.tolerance;
+
+      if (this.isVesselLevelMatched(vessel)) {
+        anyMatchedAfterDrip = true;
+      }
+    }
+
+    if (anyMatchedAfterDrip) {
+      gameState.dripTiming.feedbackLabel = "ALIGN WINDOW!";
+      gameState.dripTiming.feedbackAlpha = 1.0;
     }
   },
 
@@ -3343,6 +3840,13 @@ const GameEngine = {
    */
   surgeVesselWater(vessel, amount = 0.14, clickPoint = null, label = "+SURGE") {
     if (!vessel) return;
+    if (vessel.isAligned) {
+      vessel.surfaceRippleAlpha = 0.7;
+      vessel.surfaceRippleWidth = 4;
+      vessel.clickGlow = 0.65;
+      return;
+    }
+
     vessel.matchHoldTimer = 0;
     vessel.fillDirection = 1;
     vessel.fillLevel += amount;
@@ -3360,9 +3864,120 @@ const GameEngine = {
     this.spawnClickBurst(
       fx,
       fy,
-      matchedNow ? "MATCH!" : label,
-      matchedNow ? "#e0f2fe" : PALETTE.cyanBright
+      matchedNow ? "READY!" : label,
+      matchedNow ? PALETTE.glowGreen : PALETTE.cyanBright
     );
+  },
+
+  /**
+   * Attempts to lock/align a clepsydra vessel at its calibrated target level.
+   * Grants +150 score (+225 on drip beat window) on success, +300 bonus on 4/4 circuit
+   * completion, or -25 penalty + shake/coral flash on misalignment.
+   */
+  attemptVesselAlignment(vessel, clickPoint = null) {
+    if (!vessel || gameState.currentState !== GAME_STATES.PLAY) return false;
+
+    const fx = clickPoint ? clickPoint.x : vessel.x;
+    const fy = clickPoint ? clickPoint.y : vessel.y - 8;
+
+    if (vessel.isAligned) {
+      vessel.clickPulse = 0.6;
+      vessel.clickGlow = 0.8;
+      this.spawnClickBurst(fx, fy, "LOCKED ✓", PALETTE.particleGreen);
+      return true;
+    }
+
+    const matched = this.isVesselLevelMatched(vessel);
+    if (matched) {
+      vessel.isAligned = true;
+      vessel.alignmentStatus = "success";
+      vessel.isMatched = true;
+      vessel.matchProgress = 1;
+      vessel.fillLevel = vessel.targetLevel;
+      vessel.successFlash = 1;
+      vessel.failFlash = 0;
+      vessel.failShake = 0;
+      vessel.matchBurstAlpha = 1;
+      vessel.matchBurstRadius = vessel.width * 0.48;
+      vessel.surfaceRippleAlpha = 1;
+      vessel.surfaceRippleWidth = 5;
+      vessel.clickPulse = 1;
+      vessel.clickGlow = 1;
+
+      const onBeat = this.isInDripBeatWindow() || vessel.dripBeatFlash > 0.35;
+      const points = onBeat ? 225 : 150;
+      this.addScore(points);
+      this.spawnClickBurst(
+        fx,
+        fy,
+        onBeat ? "TIMED ALIGN +225" : "ALIGNED +150",
+        onBeat ? "#67e8f9" : PALETTE.particleGreen
+      );
+
+      let alignedCount = 0;
+      for (const v of gameState.entities.clepsydraVessels) {
+        if (v.isAligned) alignedCount += 1;
+      }
+      gameState.entities.alignedVesselsCount = alignedCount;
+
+      if (alignedCount === gameState.entities.clepsydraVessels.length) {
+        this.addScore(300);
+        gameState.entities.circuitResetTimer = 3.0;
+        this.spawnClickBurst(495, 266, "CIRCUIT COMPLETE +300", "#a7f3d0");
+      }
+
+      this.syncUiState();
+      return true;
+    }
+
+    // Misaligned attempt -> visual shake + coral feedback + minor water nudge
+    vessel.alignmentStatus = "fail";
+    vessel.failFlash = 1;
+    vessel.failShake = 1;
+    vessel.clickPulse = 0.85;
+    vessel.surfaceRippleAlpha = 0.92;
+    vessel.surfaceRippleWidth = 5;
+    if (vessel.fillLevel < vessel.targetLevel) {
+      vessel.fillLevel = Math.min(vessel.maxFill, vessel.fillLevel + 0.05);
+    }
+
+    this.addScore(-25);
+    const hint = vessel.fillLevel < vessel.targetLevel ? "TOO LOW!" : "TOO HIGH!";
+    this.spawnClickBurst(fx, fy, hint, PALETTE.collisionCoral);
+    this.syncUiState();
+    return false;
+  },
+
+  /**
+   * Aligns the nearest unaligned vessel within explorer proximity (Space/E control).
+   */
+  attemptNearestVesselAlignment() {
+    if (gameState.currentState !== GAME_STATES.PLAY) return false;
+    const player = gameState.entities.player;
+    const maxRange = 76;
+
+    let bestVessel = null;
+    let bestDist = Infinity;
+
+    for (const vessel of gameState.entities.clepsydraVessels) {
+      const dist = Math.hypot(player.x - vessel.x, player.y - vessel.y);
+      if (dist <= maxRange && (!vessel.isAligned || !bestVessel)) {
+        if (!vessel.isAligned && (bestVessel === null || bestVessel.isAligned || dist < bestDist)) {
+          bestVessel = vessel;
+          bestDist = dist;
+        } else if (vessel.isAligned && bestVessel === null && dist < bestDist) {
+          bestVessel = vessel;
+          bestDist = dist;
+        }
+      }
+    }
+
+    if (!bestVessel) {
+      this.spawnClickBurst(player.x, player.y - 16, "MOVE NEAR VESSEL", PALETTE.waterSky);
+      return false;
+    }
+
+    return this.attemptVesselAlignment(bestVessel, { x: bestVessel.x, y: bestVessel.y - 10 });
   },
 
   /**
@@ -3402,64 +4017,102 @@ const GameEngine = {
   },
 
   /**
-   * Animates dynamic water filling, smooth surface interpolation,
-   * target level matching detection, hover/click glows, ripples, and bubbles.
+   * Animates timing-based water filling synced to the automatic drip beat,
+   * alignment states, proximity prompts, visual timing feedback, ripples, and bubbles.
    */
   updateClepsydraVessels(deltaTime) {
     const level = this.getCurrentLevel();
-    const baseFillRate = level.vesselFillRate || 0.1;
+    const baseDrainRate = (level.vesselFillRate || 0.1) * (0.75 + (gameState.dripTiming.rateScale || 1) * 0.35);
+    const player = gameState.entities.player;
+    const isPlaying = gameState.currentState === GAME_STATES.PLAY;
     let matchedCount = 0;
+    let alignedCount = 0;
+
+    if (gameState.entities.circuitResetTimer > 0) {
+      gameState.entities.circuitResetTimer = Math.max(
+        0,
+        gameState.entities.circuitResetTimer - deltaTime
+      );
+      if (gameState.entities.circuitResetTimer === 0) {
+        this.resetVesselAlignments(level);
+        this.syncUiState();
+      }
+    }
 
     for (const vessel of gameState.entities.clepsydraVessels) {
       vessel.tolerance = level.matchTolerance;
-      const rate = baseFillRate * (vessel.rateFactor || 1);
+      const drainRate = baseDrainRate * (vessel.rateFactor || 1);
 
       const hoverTarget = vessel.isHovered ? 1 : 0;
       vessel.hoverGlow += (hoverTarget - vessel.hoverGlow) * (1 - Math.exp(-12 * deltaTime));
       vessel.clickPulse = Math.max(0, vessel.clickPulse - deltaTime * 3.4);
       vessel.clickGlow = Math.max(0, vessel.clickGlow - deltaTime * 1.6);
+      vessel.successFlash = Math.max(0, vessel.successFlash - deltaTime * 1.2);
+      vessel.failFlash = Math.max(0, vessel.failFlash - deltaTime * 1.35);
+      vessel.failShake = Math.max(0, vessel.failShake - deltaTime * 2.8);
+      vessel.dripBeatFlash = Math.max(0, vessel.dripBeatFlash - deltaTime * 2.2);
 
-      // Dynamic water filling & smooth cycle (brief resonant hold when target is matched)
-      if (vessel.matchHoldTimer > 0) {
-        vessel.matchHoldTimer = Math.max(0, vessel.matchHoldTimer - deltaTime);
-      } else if (vessel.fillDirection === 1) {
-        vessel.fillLevel += rate * deltaTime;
-        if (vessel.fillLevel >= vessel.maxFill) {
-          vessel.fillLevel = vessel.maxFill;
-          vessel.fillDirection = -1;
-        }
-      } else {
-        vessel.fillLevel -= rate * 1.45 * deltaTime;
-        if (vessel.fillLevel <= vessel.minFill) {
-          vessel.fillLevel = vessel.minFill;
-          vessel.fillDirection = 1;
-        }
-      }
+      const playerDist = Math.hypot(player.x - vessel.x, player.y - vessel.y);
+      vessel.isProximityTarget = isPlaying && !vessel.isAligned && playerDist <= 76;
 
-      // Smooth exponential interpolation for liquid animation
-      const smoothFactor = 1 - Math.exp(-10 * deltaTime);
-      vessel.displayFillLevel += (vessel.fillLevel - vessel.displayFillLevel) * smoothFactor;
-
-      // Matching level detection & transition resonance
-      const wasMatched = vessel.isMatched;
-      const nowMatched = this.isVesselLevelMatched(vessel);
-      vessel.isMatched = nowMatched;
-
-      if (nowMatched) {
+      if (vessel.isAligned) {
+        alignedCount += 1;
         matchedCount += 1;
-      }
+        vessel.fillLevel = vessel.targetLevel;
+        vessel.displayFillLevel +=
+          (vessel.targetLevel - vessel.displayFillLevel) * (1 - Math.exp(-10 * deltaTime));
+        vessel.isMatched = true;
+        vessel.matchProgress = 1;
+        vessel.dripTimingReady = false;
+      } else {
+        // Timing-based vessel filling: fills cleanly in pulses on drip beats; drains smoothly on overflow
+        if (vessel.matchHoldTimer > 0) {
+          vessel.matchHoldTimer = Math.max(0, vessel.matchHoldTimer - deltaTime);
+        } else if (vessel.fillDirection === -1) {
+          vessel.fillLevel -= drainRate * 1.35 * deltaTime;
+          if (vessel.fillLevel <= vessel.minFill) {
+            vessel.fillLevel = vessel.minFill;
+            vessel.fillDirection = 1;
+            vessel.dripStreak = 0;
+          }
+        }
 
-      if (!wasMatched && nowMatched) {
-        vessel.matchHoldTimer = 1.35;
-        vessel.matchBurstAlpha = 0.95;
-        vessel.matchBurstRadius = vessel.width * 0.52;
-        vessel.surfaceRippleAlpha = 0.95;
-        vessel.surfaceRippleWidth = 4;
-      }
+        const nextPredicted =
+          vessel.fillLevel + (vessel.dripStepBase || 0.095) * (vessel.rateFactor || 1);
+        vessel.dripTimingReady =
+          vessel.fillDirection === 1 &&
+          Math.abs(nextPredicted - vessel.targetLevel) <= vessel.tolerance;
 
-      // Smoothly animate match highlight & resonance shockwave
-      const targetProgress = nowMatched ? 1 : 0;
-      vessel.matchProgress += (targetProgress - vessel.matchProgress) * (1 - Math.exp(-8 * deltaTime));
+        // Smooth exponential interpolation for liquid pour settling
+        const smoothFactor = 1 - Math.exp(-11 * deltaTime);
+        vessel.displayFillLevel += (vessel.fillLevel - vessel.displayFillLevel) * smoothFactor;
+
+        // Matching level detection & brief timing hold window
+        const wasMatched = vessel.isMatched;
+        const nowMatched = this.isVesselLevelMatched(vessel);
+        vessel.isMatched = nowMatched;
+
+        if (nowMatched) {
+          matchedCount += 1;
+        }
+
+        if (!wasMatched && nowMatched) {
+          vessel.matchHoldTimer = 0.65;
+          vessel.matchBurstAlpha = 0.95;
+          vessel.matchBurstRadius = vessel.width * 0.52;
+          vessel.surfaceRippleAlpha = 0.95;
+          vessel.surfaceRippleWidth = 4;
+        }
+
+        const targetProgress = nowMatched ? 1 : 0;
+        vessel.matchProgress += (targetProgress - vessel.matchProgress) * (1 - Math.exp(-8 * deltaTime));
+
+        // Sync falling droplet visual directly to automatic drip timing phase
+        if (vessel.fillDirection === 1 && vessel.matchHoldTimer <= 0) {
+          const dripPhase = gameState.dripTiming.phase;
+          vessel.dripProgress = dripPhase >= 0.72 ? (dripPhase - 0.72) / 0.28 : 0;
+        }
+      }
 
       if (vessel.matchBurstAlpha > 0) {
         vessel.matchBurstRadius += deltaTime * 34;
@@ -3471,33 +4124,15 @@ const GameEngine = {
         vessel.surfaceRippleAlpha = Math.max(0, vessel.surfaceRippleAlpha - deltaTime * 1.4);
       }
 
-      // Falling intake droplet triggers subtle surface ripple on impact
-      if (vessel.fillDirection === 1 && vessel.matchHoldTimer <= 0) {
-        const prevDrip = vessel.dripProgress;
-        vessel.dripProgress = (vessel.dripProgress + deltaTime * 1.3) % 1;
-        if (vessel.dripProgress < prevDrip) {
-          vessel.surfaceRippleAlpha = Math.max(vessel.surfaceRippleAlpha, 0.72);
-          vessel.surfaceRippleWidth = 3;
-        }
-      }
-
       for (const b of vessel.bubbles) {
         b.progress = (b.progress + b.speed * deltaTime) % 1;
       }
     }
 
-    if (matchedCount !== gameState.entities.matchedVesselsCount) {
-      gameState.entities.matchedVesselsCount = matchedCount;
-      if (domRefs.hudMatchValue) {
-        const totalVessels = gameState.entities.clepsydraVessels.length;
-        const matchText = `${matchedCount} / ${totalVessels}`;
-        domRefs.hudMatchValue.textContent = matchText;
-        domRefs.hudMatchValue.classList.toggle(
-          "telemetry-value--matched",
-          matchedCount === totalVessels
-        );
-        domRefs.lastMatchText = matchText;
-      }
+    gameState.entities.matchedVesselsCount = matchedCount;
+    if (alignedCount !== gameState.entities.alignedVesselsCount) {
+      gameState.entities.alignedVesselsCount = alignedCount;
+      this.syncUiState();
     }
   },
 
@@ -3913,6 +4548,7 @@ const GameEngine = {
       p.x = p.baseX + Math.sin(loop.totalElapsed * p.swaySpeed + p.phase) * p.swayAmp;
     }
 
+    this.updateDripTiming(deltaTime);
     this.updateSiphons(deltaTime);
     this.updateClepsydraVessels(deltaTime);
     this.updateObstaclesAndSparks(deltaTime);
@@ -4004,6 +4640,10 @@ function initUiRefs() {
   domRefs.hudMatchValue = document.getElementById("hudMatchValue");
   domRefs.hudScoreValue = document.getElementById("hudScoreValue");
   domRefs.hudTimerValue = document.getElementById("hudTimerValue");
+  domRefs.hudDripValue = document.getElementById("hudDripValue");
+  domRefs.btnDripSlower = document.getElementById("btnDripSlower");
+  domRefs.btnDripPreset = document.getElementById("btnDripPreset");
+  domRefs.btnDripFaster = document.getElementById("btnDripFaster");
   domRefs.engineStatusBadge = document.getElementById("engineStatusBadge");
   domRefs.engineFpsBadge = document.getElementById("engineFpsBadge");
   domRefs.footerHint = document.getElementById("footerHint");
@@ -4026,6 +4666,25 @@ function bindUiEvents() {
       if (levelId) {
         GameEngine.setLevel(levelId);
       }
+    });
+  }
+
+  if (domRefs.btnDripSlower) {
+    domRefs.btnDripSlower.addEventListener("click", () => {
+      GameEngine.adjustDripRateScale(-DRIP_TIMING_CONFIG.rateStep);
+      domRefs.btnDripSlower.blur();
+    });
+  }
+  if (domRefs.btnDripPreset) {
+    domRefs.btnDripPreset.addEventListener("click", () => {
+      GameEngine.cycleDripPreset();
+      domRefs.btnDripPreset.blur();
+    });
+  }
+  if (domRefs.btnDripFaster) {
+    domRefs.btnDripFaster.addEventListener("click", () => {
+      GameEngine.adjustDripRateScale(DRIP_TIMING_CONFIG.rateStep);
+      domRefs.btnDripFaster.blur();
     });
   }
 
@@ -4105,6 +4764,25 @@ function findNodeAtPoint(point) {
   );
 }
 
+function findDripControlAtPoint(point) {
+  if (!point || gameState.currentState !== GAME_STATES.PLAY) return null;
+  const { x, y, width, height } = DRIP_TIMING_CONFIG.dialBounds;
+  const left = x - width * 0.5;
+  const top = y - height * 0.5;
+  if (point.x < left || point.x > left + width || point.y < top || point.y > top + height) {
+    return null;
+  }
+  const minusX = left + width - 48;
+  const plusX = left + width - 24;
+  if (Math.abs(point.x - minusX) <= 11 && Math.abs(point.y - y) <= 11) {
+    return "slower";
+  }
+  if (Math.abs(point.x - plusX) <= 11 && Math.abs(point.y - y) <= 11) {
+    return "faster";
+  }
+  return "preset";
+}
+
 function handleCanvasPointerMove(event) {
   if (gameState.currentState !== GAME_STATES.PLAY) {
     handleCanvasPointerLeave();
@@ -4123,9 +4801,14 @@ function handleCanvasPointerMove(event) {
   ptr.x = point.x;
   ptr.y = point.y;
 
-  const hoveredVessel = findVesselAtPoint(point);
-  const hoveredSiphon = hoveredVessel ? null : findSiphonAtPoint(point);
-  const hoveredNode = !hoveredVessel && !hoveredSiphon ? findNodeAtPoint(point) : null;
+  const hoveredDripControl = findDripControlAtPoint(point);
+  gameState.dripTiming.dialHovered = hoveredDripControl !== null;
+  gameState.dripTiming.dialButtonHover = hoveredDripControl;
+
+  const hoveredVessel = hoveredDripControl ? null : findVesselAtPoint(point);
+  const hoveredSiphon = !hoveredDripControl && !hoveredVessel ? findSiphonAtPoint(point) : null;
+  const hoveredNode =
+    !hoveredDripControl && !hoveredVessel && !hoveredSiphon ? findNodeAtPoint(point) : null;
 
   for (const vessel of gameState.entities.clepsydraVessels) {
     vessel.isHovered = vessel === hoveredVessel;
@@ -4134,13 +4817,15 @@ function handleCanvasPointerMove(event) {
     siphon.isHovered = siphon === hoveredSiphon;
   }
 
-  ptr.hoverType = hoveredVessel
-    ? "vessel"
-    : hoveredSiphon
-      ? "siphon"
-      : hoveredNode
-        ? "node"
-        : null;
+  ptr.hoverType = hoveredDripControl
+    ? "drip-dial"
+    : hoveredVessel
+      ? "vessel"
+      : hoveredSiphon
+        ? "siphon"
+        : hoveredNode
+          ? "node"
+          : null;
 
   if (CanvasRenderer.canvas) {
     CanvasRenderer.canvas.style.cursor = ptr.hoverType ? "pointer" : "default";
@@ -4158,9 +4843,23 @@ function handleCanvasPointerDown(event) {
   const point = getLogicalCanvasPoint(event);
   if (!point) return;
 
+  const clickedDripControl = findDripControlAtPoint(point);
+  if (clickedDripControl === "slower") {
+    GameEngine.adjustDripRateScale(-DRIP_TIMING_CONFIG.rateStep, point);
+    return;
+  }
+  if (clickedDripControl === "faster") {
+    GameEngine.adjustDripRateScale(DRIP_TIMING_CONFIG.rateStep, point);
+    return;
+  }
+  if (clickedDripControl === "preset") {
+    GameEngine.cycleDripPreset(point);
+    return;
+  }
+
   const clickedVessel = findVesselAtPoint(point);
   if (clickedVessel) {
-    GameEngine.surgeVesselWater(clickedVessel, 0.14, point);
+    GameEngine.attemptVesselAlignment(clickedVessel, point);
     return;
   }
 
@@ -4187,6 +4886,8 @@ function handleCanvasPointerLeave() {
   for (const siphon of gameState.environment.siphons) {
     siphon.isHovered = false;
   }
+  gameState.dripTiming.dialHovered = false;
+  gameState.dripTiming.dialButtonHover = null;
   gameState.input.pointer.active = false;
   gameState.input.pointer.hoverType = null;
   if (CanvasRenderer.canvas) {
@@ -4232,6 +4933,40 @@ function handleKeyDown(event) {
     event.preventDefault();
     gameState.input.heldDirections.add(moveDir);
     return;
+  }
+
+  if (gameState.currentState === GAME_STATES.PLAY) {
+    if (
+      event.key === " " ||
+      event.code === "Space" ||
+      event.key === "e" ||
+      event.key === "E"
+    ) {
+      event.preventDefault();
+      GameEngine.attemptNearestVesselAlignment();
+      return;
+    }
+    if (
+      event.key === "[" ||
+      event.key === "-" ||
+      event.code === "BracketLeft" ||
+      event.code === "Minus"
+    ) {
+      event.preventDefault();
+      GameEngine.adjustDripRateScale(-DRIP_TIMING_CONFIG.rateStep);
+      return;
+    }
+    if (
+      event.key === "]" ||
+      event.key === "=" ||
+      event.key === "+" ||
+      event.code === "BracketRight" ||
+      event.code === "Equal"
+    ) {
+      event.preventDefault();
+      GameEngine.adjustDripRateScale(DRIP_TIMING_CONFIG.rateStep);
+      return;
+    }
   }
 
   const focusables = Array.from(activeSection.querySelectorAll("button"));
