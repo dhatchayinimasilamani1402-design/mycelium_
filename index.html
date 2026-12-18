@@ -116,6 +116,11 @@
               </div>
 
               <div class="dock-actions">
+                <button type="button" class="fungal-btn fungal-btn--compact" id="btnRestartRun"
+                  title="Restart sector (R)">
+                  <span class="btn-spore" aria-hidden="true"></span>
+                  <span class="btn-text">Restart</span>
+                </button>
                 <button type="button" class="fungal-btn fungal-btn--compact" data-action="goto" data-target="levels">
                   <span class="btn-spore" aria-hidden="true"></span>
                   <span class="btn-text">Change Level</span>
@@ -123,7 +128,7 @@
                 <button type="button" class="fungal-btn fungal-btn--primary fungal-btn--compact" data-action="goto"
                   data-target="menu">
                   <span class="btn-spore" aria-hidden="true"></span>
-                  <span class="btn-text">Back to Menu</span>
+                  <span class="btn-text">Menu</span>
                 </button>
               </div>
             </div>
@@ -214,20 +219,58 @@
                   <span class="btn-text">Back to Menu</span>
                 </button>
               </div>
-            </section>
-          </div>
+            </div>
+          </section>
 
-          <footer class="hud-bar hud-bottom">
-            <span class="hud-muted" id="engineStatusBadge">PHASE 21 • LEVEL 1 TUTORIAL GROVE</span>
-            <span class="hud-hint" id="footerHint">
-              HOVER OR USE TAB / ↑ ↓ + ENTER
-            </span>
-            <span class="hud-muted" id="engineFpsBadge">LOOP: 60 FPS</span>
-          </footer>
+          <!-- Screen 5: Level Complete / Run Summary -->
+          <section id="screen-complete" class="game-screen" aria-labelledby="completeTitle" hidden>
+            <div class="chamber-panel wide-panel">
+              <div class="panel-accent-line" aria-hidden="true"></div>
+              <p class="eyebrow eyebrow--cyan" id="completeEyebrow">SECTOR COMPLETE</p>
+              <h2 id="completeTitle" class="screen-title">SPORE HOLLOW CLEARED!</h2>
+              <p class="screen-description" id="completeSubtitle">
+                All clepsydra vessels matched, gates unlocked, and the finish portal was crossed.
+              </p>
+
+              <div class="telemetry-strip telemetry-strip--quad" aria-label="Run completion summary">
+                <div class="telemetry-chip">
+                  <span class="telemetry-label">FINAL SCORE</span>
+                  <span class="telemetry-value" id="completeScoreValue">0000</span>
+                </div>
+                <div class="telemetry-chip">
+                  <span class="telemetry-label">TIME LEFT</span>
+                  <span class="telemetry-value telemetry-value--cyan" id="completeTimeValue">0.0s</span>
+                </div>
+                <div class="telemetry-chip">
+                  <span class="telemetry-label">DRIP BEATS</span>
+                  <span class="telemetry-value" id="completeBeatValue">0</span>
+                </div>
+                <div class="telemetry-chip">
+                  <span class="telemetry-label">GATES PASSED</span>
+                  <span class="telemetry-value telemetry-value--cyan" id="completeGatesValue">0</span>
+                </div>
+              </div>
+
+              <div class="button-row">
+                <button type="button" class="fungal-btn fungal-btn--primary fungal-btn--compact" id="btnNextSector">
+                  <span class="btn-spore" aria-hidden="true"></span>
+                  <span class="btn-text">Next Sector</span>
+                </button>
+                <button type="button" class="fungal-btn fungal-btn--compact" id="btnPlayAgain">
+                  <span class="btn-spore" aria-hidden="true"></span>
+                  <span class="btn-text">Play Again</span>
+                </button>
+                <button type="button" class="fungal-btn fungal-btn--compact" data-action="goto" data-target="menu">
+                  <span class="btn-spore" aria-hidden="true"></span>
+                  <span class="btn-text">Main Menu</span>
+                </button>
+              </div>
+            </div>
+          </section>
         </div>
 
         <footer class="hud-bar hud-bottom">
-          <span class="hud-muted" id="engineStatusBadge">PHASE 18 • CLEPSYDRA GATES</span>
+          <span class="hud-muted" id="engineStatusBadge">PHASE 22 • PLAYABLE LEVEL 1</span>
           <span class="hud-hint" id="footerHint">
             HOVER OR USE TAB / ↑ ↓ + ENTER
           </span>

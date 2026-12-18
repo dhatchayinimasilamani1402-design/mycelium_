@@ -1,12 +1,12 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 21: Level 1 Tutorial Environment
- * Configures Sector 01 ("Spore Hollow") as a beginner-friendly, visually lush
- * tutorial fungal grove featuring illuminated outer hyphae route chevrons,
- * labeled West & East water siphon stations, gentle forgiving clepsydra vessels,
- * easy pathway obstacles & generous unlocked gate windows, and a 4-step interactive
- * tutorial guide walking players through movement, siphons, alignment, and gates.
+ * Hyphae Network Clepsydra — Phase 22: Playable Level 1 Gameplay
+ * Integrates full playable Level 1 gameplay loop: explorer navigation across
+ * hyphae pathways, water drip timing challenges & beat-window bonuses,
+ * clepsydra vessel level matching & alignment, timed gate unlocking, Finish Portal
+ * level completion condition, countdown timer & timeout/victory summary screen,
+ * replay & next-sector progression — tuned easy for beginners.
  */
 
 const GAME_CONFIG = {
@@ -42,6 +42,7 @@ const GAME_STATES = Object.freeze({
   PLAY: "play",
   LEVELS: "levels",
   INSTRUCTIONS: "instructions",
+  COMPLETE: "complete",
 });
 
 const PALETTE = {
@@ -1309,7 +1310,7 @@ function createGroveParticles(count) {
 const initialVessels = createClepsydraVessels();
 
 const gameState = {
-  phase: "level-1-tutorial",
+  phase: "playable-level-1",
   currentState: GAME_STATES.MENU,
   currentLevel: 1,
   score: 0,
@@ -1348,6 +1349,16 @@ const gameState = {
     completed: false,
     rewardClaimed: false,
     completeBannerTimer: 0,
+  },
+  runProgress: {
+    finishGateUnlocked: false,
+    circuitsCompleted: 0,
+    beatAlignHits: 0,
+    rhythmMasterAwarded: false,
+    gatesTraversed: 0,
+    outcome: null, // "victory" | "timeout" | null
+    timeBonus: 0,
+    completionBonus: 0,
   },
   environment: {
     biome: "underground-fungal-grove",
@@ -1419,12 +1430,23 @@ const domRefs = {
   btnDripSlower: null,
   btnDripPreset: null,
   btnDripFaster: null,
+  btnRestartRun: null,
+  btnPlayAgain: null,
+  btnNextSector: null,
+  completeEyebrow: null,
+  completeTitle: null,
+  completeSubtitle: null,
+  completeScoreValue: null,
+  completeTimeValue: null,
+  completeBeatValue: null,
+  completeGatesValue: null,
   engineStatusBadge: null,
   engineFpsBadge: null,
   footerHint: null,
   lastFpsText: "",
   lastMatchText: "",
   lastDripText: "",
+  lastTimerText: "",
 };
 
 /**
@@ -4190,6 +4212,79 @@ const CanvasRenderer = {
     ctx.restore();
   },
 
+  /**
+   * Renders the Start/Finish Clepsydra Portal at node G (498, 410), showing locked progress
+   * until all 4 vessels align, then igniting as the active Finish Gate to complete the level.
+   */
+  renderFinishGate(state) {
+    if (state.currentState !== GAME_STATES.PLAY && state.currentState !== GAME_STATES.COMPLETE) {
+      return;
+    }
+
+    const ctx = this.ctx;
+    const elapsed = state.loop.totalElapsed;
+    const gateX = 498;
+    const gateY = 410;
+    const unlocked = state.runProgress.finishGateUnlocked;
+
+    ctx.save();
+    if (unlocked) {
+      const pulse = 0.65 + 0.35 * Math.sin(elapsed * 5.2);
+      const aura = ctx.createRadialGradient(gateX, gateY, 4, gateX, gateY, 44);
+      aura.addColorStop(0, "rgba(74, 222, 128, 0.52)");
+      aura.addColorStop(0.55, "rgba(34, 211, 238, 0.28)");
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(gateX, gateY, 44, 0, Math.PI * 2);
+      ctx.fill();
+
+      const wave = (elapsed * 1.5) % 1;
+      ctx.globalAlpha = (1 - wave) * 0.9;
+      ctx.strokeStyle = PALETTE.particleGreen;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(gateX, gateY, 20 + wave * 18, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = pulse;
+      ctx.strokeStyle = "#bbf7d0";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(gateX, gateY, 17, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = "rgba(103, 232, 249, 0.6)";
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(gateX, gateY, 17, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    const label = unlocked
+      ? "FINISH OPEN • CROSS TO WIN!"
+      : `FINISH GATE (${state.entities.alignedVesselsCount}/4)`;
+    const bw = unlocked ? 164 : 118;
+    const by = gateY + 28;
+    ctx.globalAlpha = unlocked ? 1 : 0.78;
+    this.traceRoundedRect(ctx, gateX - bw * 0.5, by - 7.5, bw, 15, 5);
+    ctx.fillStyle = unlocked ? "rgba(6, 48, 38, 0.94)" : "rgba(7, 22, 34, 0.88)";
+    ctx.fill();
+    ctx.strokeStyle = unlocked ? PALETTE.particleGreen : "rgba(56, 189, 248, 0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "700 9px 'Cascadia Mono', 'Consolas', monospace";
+    ctx.fillStyle = unlocked ? "#bbf7d0" : PALETTE.waterMist;
+    ctx.fillText(label, gateX, by + 0.5);
+    ctx.restore();
+  },
+
   render(state) {
     if (!this.ctx) return;
     this.clear();
@@ -4197,6 +4292,7 @@ const CanvasRenderer = {
     this.renderSiphonLayer(state);
     this.renderClepsydraVessels(state);
     this.renderDripTimingDial(state);
+    this.renderFinishGate(state);
     this.renderGates(state);
     this.renderBarriers(state);
     this.renderObstacles(state);
@@ -4466,6 +4562,9 @@ const GameEngine = {
 
     if (barrier.colorMode !== "cyan" && (onDripBeat || linkedReady)) {
       this.cycleBarrierColor(barrier, true);
+      if (onDripBeat) {
+        this.recordBeatChallengeHit(barrier.x, barrier.y - 16);
+      }
       this.addScore(25);
       const spec = BARRIER_COLOR_CONFIG[barrier.colorMode];
       this.spawnClickBurst(fx, fy, `SHIFT ${spec.label} +25`, spec.stroke);
@@ -4717,12 +4816,74 @@ const GameEngine = {
     gameState.dripTiming.effectiveInterval = this.getEffectiveDripInterval();
     gameState.dripTiming.inWindow = false;
     gameState.entities.circuitResetTimer = 0;
+    this.resetRunProgress();
     this.resetTutorialState(level);
     this.resetVesselAlignments(level);
 
     gameState.entities.player = createFungalExplorer();
 
     this.syncUiState();
+  },
+
+  resetRunProgress() {
+    const rp = gameState.runProgress;
+    rp.finishGateUnlocked = false;
+    rp.circuitsCompleted = 0;
+    rp.beatAlignHits = 0;
+    rp.rhythmMasterAwarded = false;
+    rp.gatesTraversed = 0;
+    rp.outcome = null;
+    rp.timeBonus = 0;
+    rp.completionBonus = 0;
+  },
+
+  /**
+   * Records a drip-timing challenge hit and awards a rhythm mastery bonus at 2+ hits.
+   */
+  recordBeatChallengeHit(fx, fy) {
+    const rp = gameState.runProgress;
+    rp.beatAlignHits += 1;
+    if (!rp.rhythmMasterAwarded && rp.beatAlignHits >= 2) {
+      rp.rhythmMasterAwarded = true;
+      this.addScore(100);
+      this.spawnClickBurst(fx, fy - 12, "DRIP CHALLENGE +100", PALETTE.cyanBright);
+    }
+  },
+
+  /**
+   * Completes or ends the active sector run cleanly and displays the run summary screen.
+   */
+  finishLevelRun(outcome = "victory") {
+    if (gameState.currentState !== GAME_STATES.PLAY) return;
+
+    const level = this.getCurrentLevel();
+    const rp = gameState.runProgress;
+    rp.outcome = outcome;
+    gameState.timer.isTicking = false;
+    gameState.input.heldDirections.clear();
+
+    if (outcome === "victory") {
+      rp.timeBonus = Math.round(gameState.timer.remaining * 10);
+      rp.completionBonus = 250;
+      this.addScore(rp.timeBonus + rp.completionBonus);
+      this.spawnClickBurst(498, 396, `${level.code} CLEAR!`, PALETTE.particleGreen);
+    } else {
+      rp.timeBonus = 0;
+      rp.completionBonus = 0;
+    }
+
+    this.setState(GAME_STATES.COMPLETE, true);
+  },
+
+  restartCurrentLevel() {
+    this.resetRunState();
+    this.setState(GAME_STATES.PLAY, false);
+  },
+
+  advanceToNextLevel() {
+    const nextId = (gameState.currentLevel % LEVELS.length) + 1;
+    this.setLevel(nextId);
+    this.setState(GAME_STATES.PLAY, false);
   },
 
   resetTutorialState(level = this.getCurrentLevel()) {
@@ -4810,8 +4971,14 @@ const GameEngine = {
     if (nextState !== GAME_STATES.PLAY) {
       handleCanvasPointerLeave();
       gameState.input.heldDirections.clear();
-    } else if (prevState === GAME_STATES.MENU) {
-      gameState.entities.player = createFungalExplorer();
+      gameState.timer.isTicking = false;
+    } else {
+      if (prevState === GAME_STATES.COMPLETE || gameState.timer.remaining <= 0) {
+        this.resetRunState();
+      } else if (prevState === GAME_STATES.MENU) {
+        gameState.entities.player = createFungalExplorer();
+      }
+      gameState.timer.isTicking = true;
     }
 
     if (domRefs.overlay) {
@@ -4830,8 +4997,10 @@ const GameEngine = {
         nextState === GAME_STATES.MENU
           ? "HOVER OR USE TAB / ↑ ↓ + ENTER"
           : nextState === GAME_STATES.PLAY
-            ? "WASD MOVE • SPACE/CLICK VESSEL OR GATE • [/] DRIP • ESC MENU"
-            : "CLICK BACK OR PRESS ESC FOR MAIN MENU";
+            ? "WASD MOVE • SPACE/CLICK VESSEL OR GATE • [/] DRIP • R RESTART • ESC MENU"
+            : nextState === GAME_STATES.COMPLETE
+              ? "CHOOSE PLAY AGAIN, NEXT SECTOR, OR MENU"
+              : "CLICK BACK OR PRESS ESC FOR MAIN MENU";
     }
 
     this.syncUiState();
@@ -4892,8 +5061,37 @@ const GameEngine = {
     if (domRefs.hudScoreValue) {
       domRefs.hudScoreValue.textContent = formattedScore;
     }
-    if (domRefs.hudTimerValue) {
+    if (domRefs.hudTimerValue && formattedTimer !== domRefs.lastTimerText) {
       domRefs.hudTimerValue.textContent = formattedTimer;
+      domRefs.hudTimerValue.classList.toggle(
+        "telemetry-value--warning",
+        gameState.currentState === GAME_STATES.PLAY && gameState.timer.remaining <= 12
+      );
+      domRefs.lastTimerText = formattedTimer;
+    }
+
+    if (gameState.currentState === GAME_STATES.COMPLETE) {
+      const rp = gameState.runProgress;
+      const isWin = rp.outcome !== "timeout";
+      if (domRefs.completeEyebrow) {
+        domRefs.completeEyebrow.textContent = isWin
+          ? `${activeLevel.code} COMPLETE`
+          : `${activeLevel.code} • TIME EXPIRED`;
+      }
+      if (domRefs.completeTitle) {
+        domRefs.completeTitle.textContent = isWin
+          ? `${activeLevel.name.toUpperCase()} CLEARED!`
+          : "CLEPSYDRA DRAINED — TRY AGAIN";
+      }
+      if (domRefs.completeSubtitle) {
+        domRefs.completeSubtitle.textContent = isWin
+          ? `Victory! +${rp.completionBonus} clear bonus and +${rp.timeBonus} time bonus awarded.`
+          : "The subterranean water-clock ran out before crossing the Finish Gate.";
+      }
+      if (domRefs.completeScoreValue) domRefs.completeScoreValue.textContent = formattedScore;
+      if (domRefs.completeTimeValue) domRefs.completeTimeValue.textContent = formattedTimer;
+      if (domRefs.completeBeatValue) domRefs.completeBeatValue.textContent = String(rp.beatAlignHits);
+      if (domRefs.completeGatesValue) domRefs.completeGatesValue.textContent = String(rp.gatesTraversed);
     }
     if (domRefs.hudDripValue) {
       const interval = this.getEffectiveDripInterval();
@@ -5240,6 +5438,9 @@ const GameEngine = {
       vessel.clickGlow = 1;
 
       const onBeat = this.isInDripBeatWindow() || vessel.dripBeatFlash > 0.35;
+      if (onBeat) {
+        this.recordBeatChallengeHit(fx, fy);
+      }
       const points = onBeat ? 225 : 150;
       this.addScore(points);
       this.spawnClickBurst(
@@ -5267,6 +5468,8 @@ const GameEngine = {
       if (alignedCount === gameState.entities.clepsydraVessels.length) {
         this.addScore(300);
         gameState.entities.circuitResetTimer = 3.0;
+        gameState.runProgress.finishGateUnlocked = true;
+        gameState.runProgress.circuitsCompleted += 1;
         for (const g of gameState.entities.gates) {
           this.openGate(g, "circuit", 6.0);
         }
@@ -5276,8 +5479,8 @@ const GameEngine = {
         this.spawnClickBurst(495, 266, "CIRCUIT COMPLETE +300", "#a7f3d0");
         this.setMatchFeedback(
           "success",
-          "✓ ALL 4 VESSELS ALIGNED (+300) — ALL GATES UNLOCKED!",
-          3.0
+          "✓ ALL 4 VESSELS ALIGNED (+300) — CROSS FINISH GATE BELOW TO WIN!",
+          4.0
         );
       } else {
         this.setMatchFeedback(
@@ -5713,6 +5916,7 @@ const GameEngine = {
           if (!gate.playerInside && !gate.passAwarded) {
             gate.passAwarded = true;
             gate.passCount += 1;
+            gameState.runProgress.gatesTraversed += 1;
             player.boostTimer = 1.25;
             this.addScore(100);
             this.spawnClickBurst(gate.x, gate.y - 16, "GATE PASS +100", PALETTE.cyanBright);
@@ -6250,6 +6454,34 @@ const GameEngine = {
     if (timer.isTicking) {
       timer.elapsed += deltaTime;
       timer.remaining = Math.max(0, timer.remaining - deltaTime);
+
+      const formattedTimer = this.formatTimer(timer.remaining);
+      if (domRefs.hudTimerValue && formattedTimer !== domRefs.lastTimerText) {
+        domRefs.hudTimerValue.textContent = formattedTimer;
+        domRefs.hudTimerValue.classList.toggle(
+          "telemetry-value--warning",
+          gameState.currentState === GAME_STATES.PLAY && timer.remaining <= 12
+        );
+        domRefs.lastTimerText = formattedTimer;
+      }
+
+      if (timer.remaining <= 0 && gameState.currentState === GAME_STATES.PLAY) {
+        this.finishLevelRun("timeout");
+        return;
+      }
+    }
+
+    // Check Finish Gate level completion condition in PLAY mode
+    if (
+      gameState.currentState === GAME_STATES.PLAY &&
+      gameState.runProgress.finishGateUnlocked &&
+      gameState.entities.player
+    ) {
+      const p = gameState.entities.player;
+      if (Math.hypot(p.x - 498, p.y - 410) <= 28) {
+        this.finishLevelRun("victory");
+        return;
+      }
     }
 
     loop.fpsSampleFrames += 1;
@@ -6323,6 +6555,7 @@ function initUiRefs() {
     [GAME_STATES.PLAY]: document.getElementById("screen-play"),
     [GAME_STATES.LEVELS]: document.getElementById("screen-levels"),
     [GAME_STATES.INSTRUCTIONS]: document.getElementById("screen-instructions"),
+    [GAME_STATES.COMPLETE]: document.getElementById("screen-complete"),
   };
   domRefs.sectorCards = Array.from(document.querySelectorAll(".sector-card"));
   domRefs.activeSectorBadge = document.getElementById("activeSectorBadge");
@@ -6336,6 +6569,16 @@ function initUiRefs() {
   domRefs.btnDripSlower = document.getElementById("btnDripSlower");
   domRefs.btnDripPreset = document.getElementById("btnDripPreset");
   domRefs.btnDripFaster = document.getElementById("btnDripFaster");
+  domRefs.btnRestartRun = document.getElementById("btnRestartRun");
+  domRefs.btnPlayAgain = document.getElementById("btnPlayAgain");
+  domRefs.btnNextSector = document.getElementById("btnNextSector");
+  domRefs.completeEyebrow = document.getElementById("completeEyebrow");
+  domRefs.completeTitle = document.getElementById("completeTitle");
+  domRefs.completeSubtitle = document.getElementById("completeSubtitle");
+  domRefs.completeScoreValue = document.getElementById("completeScoreValue");
+  domRefs.completeTimeValue = document.getElementById("completeTimeValue");
+  domRefs.completeBeatValue = document.getElementById("completeBeatValue");
+  domRefs.completeGatesValue = document.getElementById("completeGatesValue");
   domRefs.engineStatusBadge = document.getElementById("engineStatusBadge");
   domRefs.engineFpsBadge = document.getElementById("engineFpsBadge");
   domRefs.footerHint = document.getElementById("footerHint");
@@ -6377,6 +6620,22 @@ function bindUiEvents() {
     domRefs.btnDripFaster.addEventListener("click", () => {
       GameEngine.adjustDripRateScale(DRIP_TIMING_CONFIG.rateStep);
       domRefs.btnDripFaster.blur();
+    });
+  }
+  if (domRefs.btnRestartRun) {
+    domRefs.btnRestartRun.addEventListener("click", () => {
+      GameEngine.restartCurrentLevel();
+      domRefs.btnRestartRun.blur();
+    });
+  }
+  if (domRefs.btnPlayAgain) {
+    domRefs.btnPlayAgain.addEventListener("click", () => {
+      GameEngine.restartCurrentLevel();
+    });
+  }
+  if (domRefs.btnNextSector) {
+    domRefs.btnNextSector.addEventListener("click", () => {
+      GameEngine.advanceToNextLevel();
     });
   }
 
@@ -6721,6 +6980,11 @@ function handleKeyDown(event) {
     ) {
       event.preventDefault();
       GameEngine.adjustDripRateScale(DRIP_TIMING_CONFIG.rateStep);
+      return;
+    }
+    if (event.key === "r" || event.key === "R" || event.code === "KeyR") {
+      event.preventDefault();
+      GameEngine.restartCurrentLevel();
       return;
     }
   }

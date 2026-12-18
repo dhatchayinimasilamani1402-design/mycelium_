@@ -373,6 +373,15 @@ body {
   text-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
 }
 
+.telemetry-value--warning {
+  color: #fda4af;
+  text-shadow: 0 0 12px rgba(251, 113, 133, 0.72);
+}
+
+.telemetry-strip--quad {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .dock-actions {
   display: flex;
   align-items: center;
@@ -381,10 +390,10 @@ body {
 
 .dock-actions .fungal-btn--compact {
   width: auto;
-  min-width: 12.5cqw;
-  min-height: 3.6cqw;
-  padding: 0.65cqw 1.35cqw;
-  font-size: clamp(10px, 1.2cqw, 13px);
+  min-width: 9.2cqw;
+  min-height: 3.5cqw;
+  padding: 0.6cqw 1.05cqw;
+  font-size: clamp(10px, 1.12cqw, 12.5px);
 }
 
 /* Shared Fungal Chamber Panel */
