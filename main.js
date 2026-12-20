@@ -1317,7 +1317,7 @@ const LEVEL4_VESSEL_LAYOUTS = [
   {
     id: "west-vessel",
     label: "WEST",
-    x: 198,
+    x: 204,
     y: 250,
     width: 34,
     height: 62,
@@ -1341,7 +1341,7 @@ const LEVEL4_VESSEL_LAYOUTS = [
   {
     id: "east-vessel",
     label: "EAST",
-    x: 798,
+    x: 792,
     y: 250,
     width: 34,
     height: 62,
@@ -4903,22 +4903,50 @@ const CanvasRenderer = {
     }
     ctx.restore();
 
-    // Pulsing cyan monolith runes in Sector 04 Cyan Underground Maze
-    if (isCyanMaze && bp.mazeMonoliths) {
-      ctx.save();
-      for (let i = 0; i < bp.mazeMonoliths.length; i++) {
-        const mono = bp.mazeMonoliths[i];
-        const pulse = 0.24 + 0.34 * Math.sin(elapsed * 2.9 + i * 1.15);
-        ctx.globalAlpha = pulse;
-        const glow = ctx.createRadialGradient(mono.x, mono.y, 4, mono.x, mono.y, 40);
-        glow.addColorStop(0, "rgba(34, 211, 238, 0.48)");
-        glow.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(mono.x, mono.y, 40, 0, Math.PI * 2);
-        ctx.fill();
+    // Pulsing cyan monolith runes & perimeter maze navigation chevrons in Sector 04
+    if (isCyanMaze) {
+      if (bp.mazeMonoliths) {
+        ctx.save();
+        for (let i = 0; i < bp.mazeMonoliths.length; i++) {
+          const mono = bp.mazeMonoliths[i];
+          const pulse = 0.24 + 0.34 * Math.sin(elapsed * 2.9 + i * 1.15);
+          ctx.globalAlpha = pulse;
+          const glow = ctx.createRadialGradient(mono.x, mono.y, 4, mono.x, mono.y, 40);
+          glow.addColorStop(0, "rgba(34, 211, 238, 0.48)");
+          glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(mono.x, mono.y, 40, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       }
-      ctx.restore();
+
+      if (state.currentState === GAME_STATES.PLAY) {
+        ctx.save();
+        ctx.strokeStyle = "#67e8f9";
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        for (let sIdx = 0; sIdx < bp.mainSegments.length; sIdx++) {
+          const segEntry = bp.network.segmentMap[bp.mainSegments[sIdx].id];
+          if (!segEntry) continue;
+          for (const u of [0.24, 0.76]) {
+            const sample = sampleSegmentLut(segEntry.lut, segEntry.lut.totalLength * u);
+            ctx.save();
+            ctx.translate(sample.x, sample.y);
+            ctx.rotate(sample.angle);
+            ctx.globalAlpha = 0.2 + 0.26 * (0.5 + 0.5 * Math.sin(elapsed * 3.6 - sIdx - u * 4));
+            ctx.beginPath();
+            ctx.moveTo(-4, -4);
+            ctx.lineTo(3, 0);
+            ctx.lineTo(-4, 4);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+        ctx.restore();
+      }
     }
 
     // Glowing orange mushroom aura pulses in Sector 03 Amber Spore Forest
