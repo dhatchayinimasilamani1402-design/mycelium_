@@ -1,14 +1,14 @@
 # Hyphae Network Clepsydra
 
-**Phase 28 — Level 3 Gameplay: Amber Spore Forest**
+**Phase 29 — Level 4: Cyan Underground Maze**
 
 A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal grove.
 
 ## Project Structure
 
-- `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, Track View dock (`LEVEL`, `ALIGNED`, `SCORE`, `TIMER`, `DRIP TIMING`, `Restart`), menu/selection/instruction screens, and the Victory / Progression summary screen (`Continue to Level 2`).
-- `style.css` — Dark green, brown, and cyan subterranean fungal theme with glowing borders, smooth button hover animations, locked-sector styling, victory animations, and responsive `1000:600` layout scaling.
-- `main.js` — `GameEngine` and `CanvasRenderer` running Sector 01 (`Spore Hollow`), Sector 02 (`Crystal Siphon Raceway`), and Sector 03 (`Amber Spore Forest`): modular level blueprints, dark amber fungal forest backdrop & glowing orange mushrooms, multi-branching racing pathways, cycling dormant spore obstacles, patrolling moving spore hazards, timed gate challenges, timed vessel alignment locks, Finish Portal victory detection, and progression unlocking.
+- `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, Track View dock (`LEVEL`, `ALIGNED`, `SCORE`, `TIMER`, `DRIP TIMING`, `Restart`), menu/selection/instruction screens (Sectors 01–04), and the Victory / Progression summary screen.
+- `style.css` — Dark green, brown, and cyan subterranean fungal theme with glowing borders, smooth button hover animations, locked-sector styling, victory animations, and responsive `1000:600` layout scaling across all four sector cards.
+- `main.js` — `GameEngine` and `CanvasRenderer` running Sector 01 (`Spore Hollow`), Sector 02 (`Crystal Siphon Raceway`), Sector 03 (`Amber Spore Forest`), and Sector 04 (`Cyan Underground Maze`): modular level blueprints, glowing cyan labyrinth backdrop & monoliths, 13 switchback branching routes & 5 confusing decoy spurs, timed water siphons, 6 sequence-locked water gates, 6 patrolling moving maze sentinels, Finish Portal victory detection, and progression unlocking.
 - `readme.md` — Project overview, structure, and status.
 
 ## Running Locally
@@ -37,3 +37,4 @@ npx serve .
 - [x] Level 1 completion & progression: victory shockwave & spore burst animation, Final Score & Best Score display, strict Level 2 unlock only upon Level 1 completion, and `Continue to Level 2` progression button
 - [x] Level 2 (`Crystal Siphon Raceway`): glowing crystal underground cavern environment, new twin-crest racing pathways (`R1`–`R6`, `X1`–`X5`), 3 clickable crystal water siphons, timed gate challenges (`+175` rush bonus), moving crystal drone obstacles, adept-tier difficulty scaling, and full playable victory unlocking Sector 03
 - [x] Level 3 (`Amber Spore Forest`): dark amber fungal forest environment, glowing orange mushroom clusters, 7 branching racing pathways (`FB1`–`FB7`), 8 dormant spore obstacles (spurs & active branch forks), 5 patrolling moving spore hazards, timed water siphons (`+75` surge window / recharge cooldown), amber color barriers (`-10` bounce hazard), challenging multi-stage gate sequences, and Master-tier completion detection
+- [x] Level 4 (`Cyan Underground Maze`): glowing cyan underground labyrinth (`LEVEL4_MAZE_MONOLITHS`), 6 perimeter lanes (`MZ1`–`MZ6`), 13 labyrinth switchbacks (`MB1`–`MB13`), 5 confusing false-turn decoy spurs (`MDE1`–`MDE5`), 3 timed siphons (`core-maze-siphon` linked to 3 vessels), 6 multi-stage water gates, 6 patrolling moving `maze-sentinel` obstacles (`-18` bounce penalty), tighter timing/match challenges (`52s`, `0.036` tolerance, `10.5s` lock), and Labyrinth-tier victory detection

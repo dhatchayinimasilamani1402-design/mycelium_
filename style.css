@@ -737,6 +737,11 @@ body {
   margin-top: 1.1cqw;
 }
 
+.card-grid--sectors {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.15cqw;
+}
+
 .sector-card,
 .info-card {
   position: relative;
@@ -919,11 +924,13 @@ body {
 }
 
 @keyframes victoryBloom {
+
   0%,
   100% {
     transform: scale(1);
     box-shadow: 0 0 16px rgba(74, 222, 128, 0.35);
   }
+
   50% {
     transform: scale(1.06);
     box-shadow: 0 0 26px rgba(34, 211, 238, 0.6);
