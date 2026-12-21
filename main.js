@@ -7187,9 +7187,9 @@ const CanvasRenderer = {
         : prompts[Math.min(3, tut.stepIndex)];
 
       const boxW = 548;
-      const boxH = 26;
+      const boxH = 24;
       const boxX = 500 - boxW * 0.5;
-      const boxY = 468;
+      const boxY = 456;
 
       this.traceRoundedRect(ctx, boxX, boxY, boxW, boxH, 13);
       ctx.fillStyle = showComplete ? "rgba(6, 46, 38, 0.9)" : "rgba(5, 22, 26, 0.88)";
