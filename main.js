@@ -6861,9 +6861,10 @@ const CanvasRenderer = {
       ctx.setLineDash([]);
     }
 
+    const totalVessels = state.entities.clepsydraVessels.length || 4;
     const label = unlocked
       ? "FINISH OPEN • CROSS TO WIN!"
-      : `FINISH GATE (${state.entities.alignedVesselsCount}/4)`;
+      : `FINISH GATE (${state.entities.alignedVesselsCount}/${totalVessels})`;
     const bw = unlocked ? 164 : 118;
     const by = gateY + 28;
     ctx.globalAlpha = unlocked ? 1 : 0.78;
@@ -7129,10 +7130,12 @@ const GameEngine = {
     }
   },
 
+  findBarriersForVessel(vesselId) {
+    return gameState.entities.barriers.filter((b) => b.linkedVesselId === vesselId);
+  },
+
   findBarrierForVessel(vesselId) {
-    return (
-      gameState.entities.barriers.find((b) => b.linkedVesselId === vesselId) || null
-    );
+    return this.findBarriersForVessel(vesselId)[0] || null;
   },
 
   setBarrierColorMode(barrier, mode, customDuration = null, silent = false) {
@@ -8441,8 +8444,7 @@ const GameEngine = {
         this.openGate(gate, "aligned", gate.alignOpenDuration);
       }
 
-      const linkedBarrier = this.findBarrierForVessel(vessel.id);
-      if (linkedBarrier) {
+      for (const linkedBarrier of this.findBarriersForVessel(vessel.id)) {
         this.harmonizeBarrierToCyan(linkedBarrier, 6.0);
       }
 
