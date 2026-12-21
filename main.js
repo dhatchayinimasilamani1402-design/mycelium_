@@ -1,11 +1,11 @@
 "use strict";
 
 /**
- * Hyphae Network Clepsydra — Phase 31: Level 5 — Dual Vessel Circuit
- * Implements Sector 05 (Dual Vessel Circuit): a twin-vessel fungal racing
- * circuit featuring two high-capacity clepsydra vessels, dual-wing branching
- * hyphae pathways, twin-feed siphons, timed sequence water gates, barriers,
- * and patrolling obstacles while preserving all previous sectors (Levels 1–4).
+ * Hyphae Network Clepsydra — Phase 32: Level 6 — Mycelium Grand Finale
+ * Implements Sector 06 (Mycelium Grand Finale): apex fungal cavern combining
+ * 12 converging branching routes, 4 dead-end spurs, 4 rapid clepsydra vessels,
+ * 6 fast-cycling colored barriers, 6 sequence water gates, and 10 mixed static
+ * & patrolling obstacles while preserving all previous levels (Sectors 01–05).
  */
 
 const GAME_CONFIG = {
@@ -210,6 +210,33 @@ const LEVELS = [
     sporeCycleScale: 0.6,
     completionBonus: 750,
     timeBonusRate: 20,
+  },
+  {
+    id: 6,
+    code: "SECTOR 06",
+    name: "Mycelium Grand Finale",
+    theme: "grand-finale",
+    isTutorial: false,
+    difficulty: "Grand Finale",
+    clepsydraFlow: "Prism Mycelial Convergence",
+    baseDuration: 50,
+    ambientTint: "rgba(34, 211, 238, 0.1)",
+    siphonSpeed: 0.46,
+    dripSpeedFactor: 1.85,
+    vesselFillRate: 0.195,
+    matchTolerance: 0.034,
+    obstacleRadius: 8,
+    obstacleBounce: 0.65,
+    timedGateChallenges: true,
+    timedVesselAlignment: true,
+    alignLockDuration: 10.0,
+    timedSiphons: true,
+    amberBarrierHazard: true,
+    sequenceGates: true,
+    barrierCycleScale: 1.5,
+    sporeCycleScale: 0.54,
+    completionBonus: 1000,
+    timeBonusRate: 25,
   },
 ];
 
@@ -1811,6 +1838,344 @@ const LEVEL5_EXPLORER_TOUR = [
   { segmentId: "DC5", dir: 1, pauseAtEnd: 0.9 },
 ];
 
+/**
+ * Sector 06: Mycelium Grand Finale — Challenging fungal convergence uniting
+ * branching hyphae paths, 4 vessels, 6 colored barriers, timed gates & hazards.
+ */
+const LEVEL6_DEAD_END_NODES = [
+  { id: "DA", x: 246, y: 84, radius: 15, color: PALETTE.collisionAmber, phase: 0.4, isDeadEnd: true },
+  { id: "DB", x: 750, y: 84, radius: 15, color: PALETTE.collisionAmber, phase: 1.6, isDeadEnd: true },
+  { id: "DC", x: 358, y: 360, radius: 14, color: PALETTE.collisionAmber, phase: 2.3, isDeadEnd: true },
+  { id: "DD", x: 638, y: 360, radius: 14, color: PALETTE.collisionAmber, phase: 3.0, isDeadEnd: true },
+];
+
+const LEVEL6_NODES = [
+  { id: "D", x: 132, y: 348, radius: 19, color: PALETTE.glowGreen, phase: 0.2 },
+  { id: "A", x: 168, y: 144, radius: 19, color: PALETTE.glowCyan, phase: 0.8 },
+  { id: "M", x: 498, y: 100, radius: 20, color: PALETTE.cyanBright, phase: 1.4 },
+  { id: "B", x: 828, y: 144, radius: 19, color: PALETTE.glowGreen, phase: 2.0 },
+  { id: "C", x: 864, y: 348, radius: 19, color: PALETTE.glowCyan, phase: 2.6 },
+  { id: "WL", x: 278, y: 248, radius: 17, color: PALETTE.glowCyan, phase: 0.5 },
+  { id: "NM", x: 498, y: 194, radius: 18, color: PALETTE.particleGreen, phase: 1.0 },
+  { id: "E", x: 498, y: 256, radius: 21, color: PALETTE.cyanBright, phase: 1.6 },
+  { id: "SM", x: 498, y: 322, radius: 17, color: PALETTE.glowGreen, phase: 2.2 },
+  { id: "EL", x: 718, y: 248, radius: 17, color: PALETTE.glowCyan, phase: 2.8 },
+  { id: "G", x: 498, y: 410, radius: 0, color: PALETTE.cyanBright, phase: 0 },
+  ...LEVEL6_DEAD_END_NODES,
+];
+
+const LEVEL6_MAIN_SEGMENTS = [
+  { id: "GF1", from: "D", to: "A", startX: 132, startY: 348, cp1X: 84, cp1Y: 274, cp2X: 100, cp2Y: 190, endX: 168, endY: 144, tone: "green", width: 28 },
+  { id: "GF2", from: "A", to: "M", startX: 168, startY: 144, cp1X: 276, cp1Y: 92, cp2X: 388, cp2Y: 88, endX: 498, endY: 100, tone: "cyan", width: 28 },
+  { id: "GF3", from: "M", to: "B", startX: 498, startY: 100, cp1X: 608, cp1Y: 88, cp2X: 720, cp2Y: 92, endX: 828, endY: 144, tone: "crystal", width: 28 },
+  { id: "GF4", from: "B", to: "C", startX: 828, startY: 144, cp1X: 896, cp1Y: 190, cp2X: 912, cp2Y: 274, endX: 864, endY: 348, tone: "cyan", width: 28 },
+  { id: "GF5", from: "C", to: "G", startX: 864, startY: 348, cp1X: 778, cp1Y: 422, cp2X: 636, cp2Y: 426, endX: 498, endY: 410, tone: "orange", width: 28 },
+  { id: "GF6", from: "G", to: "D", startX: 498, startY: 410, cp1X: 360, cp1Y: 426, cp2X: 218, cp2Y: 422, endX: 132, endY: 348, tone: "green", width: 28 },
+];
+
+const LEVEL6_BRANCH_SEGMENTS = [
+  { id: "GB1", from: "A", to: "WL", startX: 168, startY: 144, cp1X: 210, cp1Y: 184, cp2X: 244, cp2Y: 214, endX: 278, endY: 248, tone: "cyan", width: 22 },
+  { id: "GB2", from: "D", to: "WL", startX: 132, startY: 348, cp1X: 186, cp1Y: 314, cp2X: 234, cp2Y: 280, endX: 278, endY: 248, tone: "green", width: 22 },
+  { id: "GB3", from: "WL", to: "NM", startX: 278, startY: 248, cp1X: 350, cp1Y: 216, cp2X: 424, cp2Y: 204, endX: 498, endY: 194, tone: "crystal", width: 22 },
+  { id: "GB4", from: "M", to: "NM", startX: 498, startY: 100, cp1X: 480, cp1Y: 132, cp2X: 516, cp2Y: 162, endX: 498, endY: 194, tone: "cyan", width: 22 },
+  { id: "GB5", from: "WL", to: "E", startX: 278, startY: 248, cp1X: 354, cp1Y: 256, cp2X: 426, cp2Y: 252, endX: 498, endY: 256, tone: "green", width: 22 },
+  { id: "GB6", from: "NM", to: "E", startX: 498, startY: 194, cp1X: 486, cp1Y: 214, cp2X: 510, cp2Y: 236, endX: 498, endY: 256, tone: "amber-trail", width: 21 },
+  { id: "GB7", from: "E", to: "EL", startX: 498, startY: 256, cp1X: 570, cp1Y: 252, cp2X: 642, cp2Y: 256, endX: 718, endY: 248, tone: "cyan", width: 22 },
+  { id: "GB8", from: "B", to: "EL", startX: 828, startY: 144, cp1X: 786, cp1Y: 184, cp2X: 752, cp2Y: 214, endX: 718, endY: 248, tone: "crystal", width: 22 },
+  { id: "GB9", from: "C", to: "EL", startX: 864, startY: 348, cp1X: 810, cp1Y: 314, cp2X: 762, cp2Y: 280, endX: 718, endY: 248, tone: "orange", width: 22 },
+  { id: "GB10", from: "EL", to: "NM", startX: 718, startY: 248, cp1X: 646, cp1Y: 216, cp2X: 572, cp2Y: 204, endX: 498, endY: 194, tone: "green", width: 22 },
+  { id: "GB11", from: "E", to: "SM", startX: 498, startY: 256, cp1X: 512, cp1Y: 278, cp2X: 484, cp2Y: 300, endX: 498, endY: 322, tone: "cyan", width: 21 },
+  { id: "GB12", from: "SM", to: "G", startX: 498, startY: 322, cp1X: 482, cp1Y: 352, cp2X: 514, cp2Y: 382, endX: 498, endY: 410, tone: "amber-trail", width: 22 },
+];
+
+const LEVEL6_DEAD_END_SEGMENTS = [
+  { id: "GDE1", from: "A", to: "DA", startX: 168, startY: 144, cp1X: 188, cp1Y: 108, cp2X: 216, cp2Y: 90, endX: 246, endY: 84, tone: "amber", width: 22, isDeadEnd: true },
+  { id: "GDE2", from: "B", to: "DB", startX: 828, startY: 144, cp1X: 808, cp1Y: 108, cp2X: 780, cp2Y: 90, endX: 750, endY: 84, tone: "amber", width: 22, isDeadEnd: true },
+  { id: "GDE3", from: "WL", to: "DC", startX: 278, startY: 248, cp1X: 300, cp1Y: 304, cp2X: 328, cp2Y: 344, endX: 358, endY: 360, tone: "amber", width: 21, isDeadEnd: true },
+  { id: "GDE4", from: "EL", to: "DD", startX: 718, startY: 248, cp1X: 696, cp1Y: 304, cp2X: 668, cp2Y: 344, endX: 638, endY: 360, tone: "amber", width: 21, isDeadEnd: true },
+];
+
+const LEVEL6_SIPHON_SYSTEMS = [
+  {
+    id: "west-finale-siphon",
+    label: "WEST APEX SIPHON",
+    linkedVessels: ["west-vessel", "north-vessel"],
+    funnel: { x: 98, y: 80, width: 34, height: 22 },
+    nozzle: { x: 48, y: 392 },
+    basin: { x: 48, y: 426, width: 46, height: 32 },
+    ceilingDropX: 98,
+    ceilingStartY: 48,
+    segments: [
+      { startX: 98, startY: 102, cp1X: 82, cp1Y: 136, cp2X: 34, cp2Y: 148, endX: 38, endY: 252 },
+      { startX: 38, startY: 252, cp1X: 42, cp1Y: 332, cp2X: 48, cp2Y: 356, endX: 48, endY: 392 },
+    ],
+    joint: { x: 38, y: 252 },
+  },
+  {
+    id: "core-finale-siphon",
+    label: "CONVERGENCE SIPHON",
+    linkedVessels: ["north-vessel", "gate-vessel", "east-vessel"],
+    funnel: { x: 642, y: 122, width: 28, height: 16 },
+    nozzle: { x: 642, y: 162 },
+    basin: { x: 642, y: 176, width: 38, height: 24 },
+    ceilingDropX: 642,
+    ceilingStartY: 96,
+    segments: [
+      { startX: 642, startY: 138, cp1X: 676, cp1Y: 142, cp2X: 676, cp2Y: 148, endX: 674, endY: 150 },
+      { startX: 674, startY: 150, cp1X: 672, cp1Y: 156, cp2X: 652, cp2Y: 158, endX: 642, endY: 162 },
+    ],
+    joint: { x: 674, y: 150 },
+  },
+  {
+    id: "east-finale-siphon",
+    label: "EAST APEX SIPHON",
+    linkedVessels: ["east-vessel", "gate-vessel"],
+    funnel: { x: 902, y: 80, width: 34, height: 22 },
+    nozzle: { x: 952, y: 392 },
+    basin: { x: 952, y: 426, width: 46, height: 32 },
+    ceilingDropX: 902,
+    ceilingStartY: 48,
+    segments: [
+      { startX: 902, startY: 102, cp1X: 918, cp1Y: 136, cp2X: 966, cp2Y: 148, endX: 962, endY: 252 },
+      { startX: 962, startY: 252, cp1X: 958, cp1Y: 332, cp2X: 952, cp2Y: 356, endX: 952, endY: 392 },
+    ],
+    joint: { x: 962, y: 252 },
+  },
+];
+
+const LEVEL6_VESSEL_LAYOUTS = [
+  {
+    id: "west-vessel",
+    label: "WEST",
+    x: 204,
+    y: 248,
+    width: 34,
+    height: 62,
+    initialFill: 0.22,
+    targetLevel: 0.76,
+    rateFactor: 1.16,
+    phase: 0.4,
+  },
+  {
+    id: "north-vessel",
+    label: "CROWN",
+    x: 356,
+    y: 152,
+    width: 34,
+    height: 60,
+    initialFill: 0.44,
+    targetLevel: 0.68,
+    rateFactor: 1.2,
+    phase: 1.4,
+  },
+  {
+    id: "east-vessel",
+    label: "EAST",
+    x: 792,
+    y: 248,
+    width: 34,
+    height: 62,
+    initialFill: 0.84,
+    targetLevel: 0.44,
+    rateFactor: 1.26,
+    phase: 2.2,
+  },
+  {
+    id: "gate-vessel",
+    label: "CORE",
+    x: 612,
+    y: 344,
+    width: 34,
+    height: 60,
+    initialFill: 0.26,
+    targetLevel: 0.88,
+    rateFactor: 1.14,
+    phase: 0.9,
+  },
+];
+
+const LEVEL6_GATE_LAYOUTS = [
+  {
+    id: "west-gate",
+    label: "WEST APEX GATE",
+    linkedVesselId: "west-vessel",
+    segmentId: "GF1",
+    t: 0.54,
+    alignOpenDuration: 5.0,
+    matchOpenDuration: 2.9,
+    timedBonusWindow: 2.8,
+    timedBonusPoints: 260,
+    sequenceStep: 1,
+  },
+  {
+    id: "north-gate",
+    label: "CROWN GATE",
+    linkedVesselId: "north-vessel",
+    segmentId: "GF2",
+    t: 0.6,
+    alignOpenDuration: 5.0,
+    matchOpenDuration: 2.9,
+    timedBonusWindow: 2.8,
+    timedBonusPoints: 270,
+    sequenceStep: 1,
+  },
+  {
+    id: "crown-gate",
+    label: "CONVERGENCE GATE",
+    linkedVesselId: "north-vessel",
+    segmentId: "GB3",
+    t: 0.52,
+    alignOpenDuration: 4.8,
+    matchOpenDuration: 2.8,
+    timedBonusWindow: 2.7,
+    timedBonusPoints: 300,
+    sequenceStep: 2,
+    requiresGateId: "west-gate",
+  },
+  {
+    id: "east-gate",
+    label: "EAST APEX GATE",
+    linkedVesselId: "east-vessel",
+    segmentId: "GF4",
+    t: 0.46,
+    alignOpenDuration: 5.0,
+    matchOpenDuration: 2.9,
+    timedBonusWindow: 2.8,
+    timedBonusPoints: 260,
+    sequenceStep: 1,
+  },
+  {
+    id: "east-core-gate",
+    label: "APEX SLUICE GATE",
+    linkedVesselId: "east-vessel",
+    segmentId: "GB9",
+    t: 0.5,
+    alignOpenDuration: 4.8,
+    matchOpenDuration: 2.8,
+    timedBonusWindow: 2.7,
+    timedBonusPoints: 290,
+    sequenceStep: 2,
+    requiresGateId: "east-gate",
+  },
+  {
+    id: "south-gate",
+    label: "GRAND FINALE GATE",
+    linkedVesselId: "gate-vessel",
+    segmentId: "GF5",
+    t: 0.5,
+    alignOpenDuration: 5.0,
+    matchOpenDuration: 2.9,
+    timedBonusWindow: 2.8,
+    timedBonusPoints: 350,
+    sequenceStep: 3,
+    requiresGateId: "east-core-gate",
+  },
+];
+
+const LEVEL6_BARRIER_LAYOUTS = [
+  {
+    id: "barrier-nw",
+    label: "FINALE NW",
+    linkedVesselId: "west-vessel",
+    segmentId: "GB1",
+    t: 0.52,
+    initialColorIndex: 0,
+    activationDelay: 0.25,
+  },
+  {
+    id: "barrier-sw",
+    label: "FINALE SW",
+    linkedVesselId: "west-vessel",
+    segmentId: "GB2",
+    t: 0.52,
+    initialColorIndex: 1,
+    activationDelay: 0.45,
+  },
+  {
+    id: "barrier-n",
+    label: "FINALE TOP",
+    linkedVesselId: "north-vessel",
+    segmentId: "GB4",
+    t: 0.5,
+    initialColorIndex: 2,
+    activationDelay: 0.65,
+  },
+  {
+    id: "barrier-ne",
+    label: "FINALE NE",
+    linkedVesselId: "east-vessel",
+    segmentId: "GB8",
+    t: 0.48,
+    initialColorIndex: 0,
+    activationDelay: 0.85,
+  },
+  {
+    id: "barrier-se",
+    label: "FINALE SE",
+    linkedVesselId: "east-vessel",
+    segmentId: "GB7",
+    t: 0.5,
+    initialColorIndex: 1,
+    activationDelay: 1.05,
+  },
+  {
+    id: "barrier-core",
+    label: "APEX CORE",
+    linkedVesselId: "gate-vessel",
+    segmentId: "GB11",
+    t: 0.5,
+    initialColorIndex: 1,
+    activationDelay: 0.35,
+  },
+];
+
+const LEVEL6_OBSTACLE_SPECS = [
+  { id: "l6-obs-gf1", segmentId: "GF1", t: 0.26, lateralOffset: 11.5, radius: 8, kind: "crystal", isMoving: false },
+  { id: "l6-obs-gf5", segmentId: "GF5", t: 0.74, lateralOffset: -11.5, radius: 8, kind: "pod", isMoving: false },
+  { id: "l6-obs-gf6", segmentId: "GF6", t: 0.36, lateralOffset: 11.5, radius: 8, kind: "crystal", isMoving: false },
+  { id: "l6-obs-gb10", segmentId: "GB10", t: 0.5, lateralOffset: -9.5, radius: 7.5, kind: "pod", isMoving: false },
+  { id: "l6-mov-gf2", segmentId: "GF2", t: 0.32, tMin: 0.14, tMax: 0.44, speedT: 0.36, lateralAmp: 7.5, lateralFreq: 3.0, radius: 8.5, kind: "spore-hazard", isMoving: true },
+  { id: "l6-mov-gf3", segmentId: "GF3", t: 0.5, tMin: 0.2, tMax: 0.8, speedT: 0.38, lateralAmp: 7.5, lateralFreq: 3.1, radius: 8.5, kind: "crystal-drone", isMoving: true },
+  { id: "l6-mov-gf4", segmentId: "GF4", t: 0.74, tMin: 0.58, tMax: 0.88, speedT: 0.35, lateralAmp: 7.0, lateralFreq: 2.8, radius: 8.5, kind: "maze-sentinel", isMoving: true },
+  { id: "l6-mov-gb5", segmentId: "GB5", t: 0.5, tMin: 0.18, tMax: 0.82, speedT: 0.4, lateralAmp: 5.5, lateralFreq: 3.3, radius: 8.0, kind: "maze-sentinel", isMoving: true },
+  { id: "l6-mov-gb6", segmentId: "GB6", t: 0.5, tMin: 0.18, tMax: 0.82, speedT: 0.42, lateralAmp: 5.0, lateralFreq: 3.4, radius: 8.0, kind: "spore-hazard", isMoving: true },
+  { id: "l6-mov-gb12", segmentId: "GB12", t: 0.5, tMin: 0.18, tMax: 0.8, speedT: 0.4, lateralAmp: 5.5, lateralFreq: 3.2, radius: 8.0, kind: "crystal-drone", isMoving: true },
+];
+
+const LEVEL6_DORMANT_SPORE_SPECS = [
+  { id: "l6-spore-de1", segmentId: "GDE1", t: 0.86, kind: "deadend-cap", initialPhase: "warning", baseRadius: 7.5, bloomRadius: 11.8 },
+  { id: "l6-spore-de2", segmentId: "GDE2", t: 0.86, kind: "deadend-cap", initialPhase: "dormant", baseRadius: 7.5, bloomRadius: 11.8 },
+  { id: "l6-spore-de3", segmentId: "GDE3", t: 0.84, kind: "deadend-cap", initialPhase: "warning", baseRadius: 7.5, bloomRadius: 11.5 },
+  { id: "l6-spore-de4", segmentId: "GDE4", t: 0.84, kind: "deadend-cap", initialPhase: "dormant", baseRadius: 7.5, bloomRadius: 11.5 },
+  { id: "l6-spore-gb2", segmentId: "GB2", t: 0.25, kind: "cycling", initialPhase: "dormant", baseRadius: 6.5, bloomRadius: 11.2 },
+  { id: "l6-spore-gb8", segmentId: "GB8", t: 0.76, kind: "cycling", initialPhase: "warning", baseRadius: 6.5, bloomRadius: 11.2 },
+];
+
+const LEVEL6_CRYSTAL_CLUSTERS = [
+  { x: 244, y: 204, scale: 0.72, primary: "#22d3ee", secondary: "#818cf8", count: 4 },
+  { x: 752, y: 204, scale: 0.72, primary: "#38bdf8", secondary: "#34d399", count: 4 },
+  { x: 432, y: 172, scale: 0.66, primary: "#67e8f9", secondary: "#f59e0b", count: 3 },
+  { x: 564, y: 172, scale: 0.66, primary: "#34d399", secondary: "#22d3ee", count: 3 },
+];
+
+const LEVEL6_GLOW_ANCHORS = [
+  { x: 48, y: 422, radius: 80, color: "rgba(52, 211, 153, 0.22)", phase: 0.3 },
+  { x: 952, y: 422, radius: 80, color: "rgba(34, 211, 238, 0.22)", phase: 1.5 },
+  { x: 278, y: 248, radius: 86, color: "rgba(34, 211, 238, 0.18)", phase: 0.8 },
+  { x: 718, y: 248, radius: 86, color: "rgba(249, 115, 22, 0.16)", phase: 2.0 },
+  { x: 498, y: 256, radius: 118, color: "rgba(129, 140, 248, 0.18)", phase: 1.2 },
+];
+
+const LEVEL6_EXPLORER_TOUR = [
+  { segmentId: "GF6", dir: 1, pauseAtEnd: 0.4 },
+  { segmentId: "GF1", dir: 1, pauseAtEnd: 0.4 },
+  { segmentId: "GB1", dir: 1, pauseAtEnd: 0.4 },
+  { segmentId: "GB5", dir: 1, pauseAtEnd: 0.4 },
+  { segmentId: "GB7", dir: 1, pauseAtEnd: 0.4 },
+  { segmentId: "GB9", dir: 1, pauseAtEnd: 0.4 },
+  { segmentId: "GF5", dir: 1, pauseAtEnd: 0.8 },
+];
+
 function getCubicBezierPoint(curve, t) {
   const u = 1 - t;
   const tt = t * t;
@@ -2389,6 +2754,27 @@ const LEVEL_BLUEPRINTS = {
     crystalClusters: [],
     explorerTour: LEVEL5_EXPLORER_TOUR,
     startSegmentId: "DC6",
+    finishX: 498,
+    finishY: 410,
+  }),
+  6: compileLevelBlueprint({
+    id: 6,
+    theme: "grand-finale",
+    nodes: LEVEL6_NODES,
+    mainSegments: LEVEL6_MAIN_SEGMENTS,
+    branchSegments: LEVEL6_BRANCH_SEGMENTS,
+    deadEndSegments: LEVEL6_DEAD_END_SEGMENTS,
+    deadEndNodes: LEVEL6_DEAD_END_NODES,
+    siphonSystems: LEVEL6_SIPHON_SYSTEMS,
+    vesselLayouts: LEVEL6_VESSEL_LAYOUTS,
+    gateLayouts: LEVEL6_GATE_LAYOUTS,
+    barrierLayouts: LEVEL6_BARRIER_LAYOUTS,
+    obstacleSpecs: LEVEL6_OBSTACLE_SPECS,
+    dormantSporeSpecs: LEVEL6_DORMANT_SPORE_SPECS,
+    glowAnchors: LEVEL6_GLOW_ANCHORS,
+    crystalClusters: LEVEL6_CRYSTAL_CLUSTERS,
+    explorerTour: LEVEL6_EXPLORER_TOUR,
+    startSegmentId: "GF6",
     finishX: 498,
     finishY: 410,
   }),
@@ -3078,8 +3464,14 @@ const CanvasRenderer = {
     const isAmberForest = bp.theme === "amber-forest";
     const isCyanMaze = bp.theme === "cyan-maze";
     const isDualCircuit = bp.theme === "dual-circuit";
+    const isGrandFinale = bp.theme === "grand-finale";
     const skyGrad = bctx.createLinearGradient(0, 0, 0, height);
-    if (isCyanMaze) {
+    if (isGrandFinale) {
+      skyGrad.addColorStop(0, "#040614");
+      skyGrad.addColorStop(0.36, "#081929");
+      skyGrad.addColorStop(0.76, "#0c2420");
+      skyGrad.addColorStop(1, "#040b0e");
+    } else if (isCyanMaze) {
       skyGrad.addColorStop(0, "#020b14");
       skyGrad.addColorStop(0.36, "#041a2b");
       skyGrad.addColorStop(0.76, "#052538");
@@ -3122,6 +3514,11 @@ const CanvasRenderer = {
     } else if (isAmberForest) {
       groveMist.addColorStop(0, "rgba(249, 115, 22, 0.14)");
       groveMist.addColorStop(0.55, "rgba(217, 119, 6, 0.09)");
+      groveMist.addColorStop(1, "rgba(0, 0, 0, 0)");
+    } else if (isGrandFinale) {
+      groveMist.addColorStop(0, "rgba(129, 140, 248, 0.16)");
+      groveMist.addColorStop(0.45, "rgba(34, 211, 238, 0.12)");
+      groveMist.addColorStop(0.8, "rgba(52, 211, 153, 0.08)");
       groveMist.addColorStop(1, "rgba(0, 0, 0, 0)");
     } else if (isDualCircuit) {
       groveMist.addColorStop(0, "rgba(52, 211, 153, 0.14)");
@@ -4108,6 +4505,24 @@ const CanvasRenderer = {
       }
       for (const cluster of bp.orangeMushrooms || []) {
         this.drawGlowingMushroomCluster(bctx, cluster, true);
+      }
+
+      this.drawSiphonCasings(bctx, bp);
+    } else if (bp.theme === "grand-finale") {
+      this.drawDistantGrove(bctx, logicalWidth, logicalHeight);
+      this.drawOrganicRoots(bctx);
+      this.drawHyphaeNetworkPathways(bctx, bp);
+
+      for (const tree of FUNGAL_TREES) {
+        this.drawFungalTree(bctx, tree);
+      }
+
+      for (const cluster of MUSHROOM_CLUSTERS) {
+        this.drawGlowingMushroomCluster(bctx, cluster);
+      }
+
+      for (const crystal of bp.crystalClusters || []) {
+        this.drawCrystalCluster(bctx, crystal);
       }
 
       this.drawSiphonCasings(bctx, bp);
@@ -8021,9 +8436,12 @@ const GameEngine = {
     if (domRefs.levelSelectNotice) {
       if (gameState.progression.lockNoticeTimer > 0 && gameState.progression.lockNotice) {
         domRefs.levelSelectNotice.textContent = gameState.progression.lockNotice;
+      } else if (this.isLevelUnlocked(6)) {
+        domRefs.levelSelectNotice.textContent =
+          "All sectors unlocked! Sector 06 (Mycelium Grand Finale) ready.";
       } else if (this.isLevelUnlocked(5)) {
         domRefs.levelSelectNotice.textContent =
-          "All sectors unlocked! Sector 05 (Dual Vessel Circuit) ready.";
+          "Sector 05 unlocked! Clear Dual Vessel Circuit to unlock Level 6.";
       } else if (this.isLevelUnlocked(4)) {
         domRefs.levelSelectNotice.textContent =
           "Sector 04 unlocked! Clear Cyan Underground Maze to unlock Level 5.";

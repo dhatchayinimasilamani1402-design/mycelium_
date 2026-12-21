@@ -1,14 +1,14 @@
 # Hyphae Network Clepsydra
 
-**Phase 31 — Level 5: Dual Vessel Circuit**
+**Phase 32 — Level 6: Mycelium Grand Finale**
 
 A 2D HTML5 Canvas racing game set in a dark, bioluminescent underground fungal grove.
 
 ## Project Structure
 
-- `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, Track View dock (`LEVEL`, `ALIGNED`, `SCORE`, `TIMER`, `DRIP TIMING`, `Restart`), menu/selection/instruction screens (Sectors 01–05), and the Victory / Progression summary screen.
-- `style.css` — Dark green, brown, and cyan subterranean fungal theme with glowing borders, smooth button hover animations, locked-sector styling, victory animations, and responsive `1000:600` layout scaling across all five sector cards.
-- `main.js` — `GameEngine` and `CanvasRenderer` running Sectors 01–05: modular level blueprints including `Spore Hollow`, `Crystal Siphon Raceway`, `Amber Spore Forest`, `Cyan Underground Maze`, and `Dual Vessel Circuit` (twin clepsydra vessels, dual-wing branching hyphae pathways, twin-feed siphons, timed sequence water gates, barriers, patrolling hazards, Finish Portal victory detection, and progression unlocking).
+- `index.html` — Semantic layout pairing the `1000×600` `<canvas id="gameCanvas">` with HUD chrome, Track View dock (`LEVEL`, `ALIGNED`, `SCORE`, `TIMER`, `DRIP TIMING`, `Restart`), menu/selection/instruction screens (Sectors 01–06), and the Victory / Progression summary screen.
+- `style.css` — Dark green, brown, and cyan subterranean fungal theme with glowing borders, smooth button hover animations, locked-sector styling, victory animations, and responsive `1000:600` layout scaling across all six sector cards.
+- `main.js` — `GameEngine` and `CanvasRenderer` running Sectors 01–06: modular level blueprints including `Spore Hollow`, `Crystal Siphon Raceway`, `Amber Spore Forest`, `Cyan Underground Maze`, `Dual Vessel Circuit`, and `Mycelium Grand Finale` (12 converging branching hyphae pathways, 4 dead-end spurs, 4 rapid vessels, 6 fast-cycling colored barriers, 6 sequence water gates, 10 mixed static & moving hazards, Finish Portal victory detection, and progression unlocking).
 - `readme.md` — Project overview, structure, and status.
 
 ## Running Locally
@@ -39,3 +39,4 @@ npx serve .
 - [x] Level 3 (`Amber Spore Forest`): dark amber fungal forest environment, glowing orange mushroom clusters, 7 branching racing pathways (`FB1`–`FB7`), 8 dormant spore obstacles (spurs & active branch forks), 5 patrolling moving spore hazards, timed water siphons (`+75` surge window / recharge cooldown), amber color barriers (`-10` bounce hazard), challenging multi-stage gate sequences, and Master-tier completion detection
 - [x] Level 4 (`Cyan Underground Maze`): glowing cyan underground labyrinth (`LEVEL4_MAZE_MONOLITHS`), 6 perimeter lanes (`MZ1`–`MZ6`), 13 labyrinth switchbacks (`MB1`–`MB13`), 5 confusing false-turn decoy spurs (`MDE1`–`MDE5`), 3 timed siphons (`core-maze-siphon` linked to 3 vessels), 6 multi-stage water gates, 6 patrolling moving `maze-sentinel` obstacles (`-18` bounce penalty), tighter timing/match challenges (`52s`, `0.036` tolerance, `10.5s` lock), and Labyrinth-tier victory detection
 - [x] Level 5 (`Dual Vessel Circuit`): fungal racing circuit reusing grove backdrop/trees/mushrooms with 2 twin clepsydra vessels (`WEST TWIN`, `EAST TWIN`), 8 dual-wing branching hyphae pathways (`DB1`–`DB8`), 3 timed siphons (`nexus-twin-siphon` feeding both vessels), 4 timed sequence water gates, 4 color barriers, 8 static + patrolling obstacles, 4 dormant spore obstacles, and Apex-tier completion detection
+- [x] Level 6 (`Mycelium Grand Finale`): apex fungal convergence cavern uniting fungal trees, glowing mushrooms, and crystal clusters with 12 converging branching pathways (`GB1`–`GB12`), 4 dead-end spurs (`GDE1`–`GDE4`), 4 high-speed vessels (`50s`, `0.034` tolerance, `10s` seal lock), 6 rapid-cycling colored barriers, 6 timed sequence water gates, 10 mixed static/moving hazards (`spore-hazard`, `crystal-drone`, `maze-sentinel`), 6 dormant spores, and Grand Finale victory detection (`+1000` bonus)
