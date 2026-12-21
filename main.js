@@ -2172,7 +2172,7 @@ const LEVEL6_EXPLORER_TOUR = [
   { segmentId: "GB1", dir: 1, pauseAtEnd: 0.4 },
   { segmentId: "GB5", dir: 1, pauseAtEnd: 0.4 },
   { segmentId: "GB7", dir: 1, pauseAtEnd: 0.4 },
-  { segmentId: "GB9", dir: 1, pauseAtEnd: 0.4 },
+  { segmentId: "GB9", dir: -1, pauseAtEnd: 0.4 },
   { segmentId: "GF5", dir: 1, pauseAtEnd: 0.8 },
 ];
 
@@ -8366,10 +8366,13 @@ const GameEngine = {
       if (domRefs.completePanel) {
         domRefs.completePanel.classList.toggle("is-timeout", !isWin);
       }
+      const isFinalClear = Boolean(isWin && !nextLevelObj);
       if (domRefs.completeEyebrow) {
-        domRefs.completeEyebrow.textContent = isWin
-          ? `${activeLevel.code} COMPLETE`
-          : `${activeLevel.code} • TIME EXPIRED`;
+        domRefs.completeEyebrow.textContent = isFinalClear
+          ? "MYCELIUM CIRCUIT MASTERED"
+          : isWin
+            ? `${activeLevel.code} COMPLETE`
+            : `${activeLevel.code} • TIME EXPIRED`;
       }
       if (domRefs.completeTitle) {
         domRefs.completeTitle.textContent = isWin
@@ -8377,14 +8380,19 @@ const GameEngine = {
           : "CLEPSYDRA DRAINED — TRY AGAIN";
       }
       if (domRefs.completeSubtitle) {
-        domRefs.completeSubtitle.textContent = isWin
-          ? `Victory! +${rp.completionBonus} clear bonus and +${rp.timeBonus} time bonus awarded.`
-          : activeLevel.id === 1
-            ? "Complete Level 1 before the timer expires to unlock Level 2."
-            : `Align all vessels and cross the Finish Gate before time expires to clear ${activeLevel.code}.`;
+        domRefs.completeSubtitle.textContent = isFinalClear
+          ? `Grand Victory! All ${LEVELS.length} sectors conquered — +${rp.completionBonus} clear bonus and +${rp.timeBonus} time bonus awarded.`
+          : isWin
+            ? `Victory! +${rp.completionBonus} clear bonus and +${rp.timeBonus} time bonus awarded.`
+            : activeLevel.id === 1
+              ? "Complete Level 1 before the timer expires to unlock Level 2."
+              : `Align all vessels and cross the Finish Gate before time expires to clear ${activeLevel.code}.`;
       }
       if (domRefs.completeUnlockBadge) {
-        if (isWin && justUnlocked === nextId && nextLevelObj) {
+        if (isFinalClear) {
+          domRefs.completeUnlockBadge.hidden = false;
+          domRefs.completeUnlockBadge.textContent = `★ GRAND FINALE COMPLETE — ALL ${LEVELS.length} SECTORS MASTERED!`;
+        } else if (isWin && justUnlocked === nextId && nextLevelObj) {
           domRefs.completeUnlockBadge.hidden = false;
           domRefs.completeUnlockBadge.textContent = `★ LEVEL ${nextId} UNLOCKED: ${nextLevelObj.name.toUpperCase()}`;
         } else if (canContinueNext && nextLevelObj) {
