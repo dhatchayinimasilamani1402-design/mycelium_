@@ -697,33 +697,13 @@ body {
   transition: transform 220ms ease, background 220ms ease, box-shadow 220ms ease;
 }
 
-.fungal-btn--primary .fungal-btn[hidden] {
-  display: none;
-}
-
-.fungal-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.btn-spore {
+.fungal-btn--primary .btn-spore {
   background: var(--green-bright);
   box-shadow: 0 0 10px var(--green-bright);
 }
 
 .fungal-btn:hover .btn-spore,
-.fungal-btn:focus-visible .fungal-btn[hidden] {
-  display: none;
-}
-
-.fungal-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.btn-spore {
+.fungal-btn:focus-visible .btn-spore {
   transform: scale(1.35);
   background: #ffffff;
   box-shadow: 0 0 14px var(--cyan-bright);
@@ -746,6 +726,16 @@ body {
   min-height: 9.4cqw;
   padding: 0.95cqw 1cqw;
   gap: 0.35cqw;
+}
+
+.card-grid--sectors .sector-name {
+  font-size: clamp(11px, 1.38cqw, 15px);
+  line-height: 1.18;
+}
+
+.card-grid--sectors .sector-flow {
+  font-size: clamp(9px, 1.02cqw, 11px);
+  padding: 0.25cqw 0.72cqw;
 }
 
 .sector-card,

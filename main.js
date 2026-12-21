@@ -7931,6 +7931,7 @@ const GameEngine = {
     gameState.dripTiming.dripCount = 0;
     gameState.dripTiming.effectiveInterval = this.getEffectiveDripInterval();
     gameState.dripTiming.inWindow = false;
+    gameState.dripTiming.feedbackAlpha = 0;
     gameState.entities.circuitResetTimer = 0;
 
     gameState.environment.biome = bp.theme;
@@ -7939,6 +7940,10 @@ const GameEngine = {
     }
     for (const burst of gameState.environment.clickBursts) {
       burst.active = false;
+    }
+    for (const spark of gameState.environment.collisionSparks) {
+      spark.active = false;
+      spark.life = 0;
     }
 
     // Rebuild entity layouts only when entering a different blueprint; reuse in-place on same-level reset
@@ -7961,6 +7966,10 @@ const GameEngine = {
       gameState.entities.dormantSpores = createDormantSporeObstacles(bp);
       gameState.entities.activeBlueprintId = bp.id;
     } else {
+      const freshSiphons = createSiphonState(bp);
+      for (let i = 0; i < gameState.environment.siphons.length; i++) {
+        Object.assign(gameState.environment.siphons[i], freshSiphons[i]);
+      }
       const freshObstacles = createObstacles(gameState.entities.clepsydraVessels, bp);
       for (let i = 0; i < gameState.entities.obstacles.length; i++) {
         Object.assign(gameState.entities.obstacles[i], freshObstacles[i]);
@@ -8044,6 +8053,7 @@ const GameEngine = {
       { x: 498, y: 410, radius: 14, maxRadius: 210, speed: 130, alpha: 0.95, lineWidth: 3, color: PALETTE.particleGreen },
       { x: 498, y: 410, radius: 6, maxRadius: 260, speed: 105, alpha: 0.85, lineWidth: 2.2, color: PALETTE.cyanBright },
       { x: 495, y: 266, radius: 10, maxRadius: 190, speed: 95, alpha: 0.78, lineWidth: 2, color: "#a7f3d0" },
+      { x: 498, y: 410, radius: 22, maxRadius: 300, speed: 145, alpha: 0.72, lineWidth: 1.8, color: "#fde68a" },
     ];
     va.spores = [];
     for (let i = 0; i < 28; i++) {
@@ -8122,6 +8132,8 @@ const GameEngine = {
   },
 
   restartCurrentLevel() {
+    handleCanvasPointerLeave();
+    gameState.input.heldDirections.clear();
     gameState.victoryAnim.active = false;
     this.resetRunState();
     this.setState(GAME_STATES.PLAY, false);
@@ -8284,7 +8296,7 @@ const GameEngine = {
           : nextState === GAME_STATES.PLAY
             ? "WASD MOVE • SPACE/CLICK VESSEL OR GATE • [/] DRIP • R RESTART • ESC MENU"
             : nextState === GAME_STATES.COMPLETE
-              ? "CHOOSE PLAY AGAIN, NEXT SECTOR, OR MENU"
+              ? "R RETRY • N NEXT SECTOR • ENTER ACTIVATE • ESC MENU"
               : "CLICK BACK OR PRESS ESC FOR MAIN MENU";
     }
 
@@ -8985,12 +8997,39 @@ const GameEngine = {
       }
     }
 
+    let bestSiphon = null;
+    let bestSiphonDist = Infinity;
+    for (const siphon of gameState.environment.siphons) {
+      const { basin, joint, funnel } = siphon.config;
+      const dist = Math.min(
+        Math.hypot(player.x - basin.x, player.y - basin.y),
+        Math.hypot(player.x - joint.x, player.y - joint.y),
+        Math.hypot(player.x - funnel.x, player.y - funnel.y)
+      );
+      if (dist <= 68 && dist < bestSiphonDist) {
+        bestSiphon = siphon;
+        bestSiphonDist = dist;
+      }
+    }
+
+    if (
+      bestSiphon &&
+      bestSiphonDist < bestGateDist &&
+      bestSiphonDist < bestBarrierDist &&
+      bestSiphonDist < bestVesselDist
+    ) {
+      return this.triggerSiphonClick(bestSiphon);
+    }
     if (bestGate && (!bestVessel || bestGateDist <= bestVesselDist) && (!bestBarrier || bestGateDist <= bestBarrierDist)) {
       return this.interactWithGate(bestGate, { x: bestGate.x, y: bestGate.y - 10 });
     }
     if (bestBarrier && (!bestVessel || bestBarrierDist <= bestVesselDist)) {
       return this.interactWithBarrier(bestBarrier, { x: bestBarrier.x, y: bestBarrier.y - 10 });
     }
+    if (bestVessel) {
+      return this.attemptVesselAlignment(bestVessel, { x: bestVessel.x, y: bestVessel.y - 10 });
+    }
+
     return this.attemptNearestVesselAlignment();
   },
 
@@ -10659,6 +10698,20 @@ function handleKeyDown(event) {
       event.preventDefault();
       GameEngine.restartCurrentLevel();
       return;
+    }
+  }
+
+  if (gameState.currentState === GAME_STATES.COMPLETE) {
+    if (event.key === "r" || event.key === "R" || event.code === "KeyR") {
+      event.preventDefault();
+      GameEngine.restartCurrentLevel();
+      return;
+    }
+    if (event.key === "n" || event.key === "N" || event.code === "KeyN") {
+      if (GameEngine.advanceToNextLevel()) {
+        event.preventDefault();
+        return;
+      }
     }
   }
 
