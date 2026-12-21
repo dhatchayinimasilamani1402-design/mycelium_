@@ -739,11 +739,12 @@ body {
 
 .card-grid--sectors {
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.95cqw;
+  gap: 0.9cqw;
 }
 
 .card-grid--sectors .sector-card {
-  padding: 1.25cqw 0.85cqw;
+  min-height: 16cqw;
+  padding: 1.2cqw 0.85cqw;
 }
 
 .sector-card,
